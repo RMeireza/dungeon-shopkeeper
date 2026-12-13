@@ -8,8 +8,6 @@ haggling game with a defended economy. The shopkeeper protects his margin,
 refuses greedy offers, sells out, and your 120-coin purse is a hard budget.
 Negotiation, not dungeons, is the pitch.
 
-![Goal card](demo/screenshot-goal.png)
-
 ## How to win
 
 Collect the survival kit (Reaper Sword + Healing Potion + Slime Buddy)
@@ -44,9 +42,10 @@ kit is unaffordable even at the shopkeeper's defended floor prices.
 
 ## Run it
 
-Open `index.html` in any browser. No build step, no dependencies.
+Open `index.html` in any browser. No build step, no dependencies,
+no image files: sprites are inlined as data URLs.
 `dungeon-shopkeeper-playtest.html` is the same game as a single
-self-contained file (sprites inlined), handy for phones.
+self-contained file, handy for phones.
 
 Logic tests (143 checks, including route enumeration):
 
@@ -73,16 +72,15 @@ The key is read from the environment only and is never written to disk.
 
 ## Screenshots
 
-| Goal + kit checklist | Greedy refusal (PRICE FIRM) | Fair counter |
-| --- | --- | --- |
-| ![Goal](demo/screenshot-goal.png) | ![Greedy](demo/screenshot-greedy.png) | ![Counter](demo/screenshot-counter.png) |
-
-![YOU WIN](demo/screenshot-win.png)
+See the demo video submitted with the buildathon entry for the goal
+card, greedy refusal (PRICE FIRM), fair counter and YOU WIN screens.
+No image files are needed to run the game: all sprites are inlined
+as data URLs in `index.html` and `game.js`.
 
 ## Credits / disclosure
 
-- Sprites: AI-generated sheet (Gemini), cut to transparent PNGs for this
-  project. Not hand-drawn.
+- Sprites: AI-generated sheet (Gemini), cut to transparent PNGs and
+  inlined as data URLs for this project. Not hand-drawn.
 - Dialogue: generated via the Thesys OpenUI Gateway free model above,
   with a static fallback in `index.html`.
 - Game design, economy rules and code: this repository.

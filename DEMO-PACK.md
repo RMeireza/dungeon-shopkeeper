@@ -52,16 +52,6 @@ by haggling against a reaper who defends his margin.
    generated via the Thesys OpenUI Gateway free model, static fallback
    offline."
 
-## Screenshots
-
-- `demo/screenshot-goal.png` — goal card, kit checklist, live score
-- `demo/screenshot-win.png` — YOU WIN, score 224 breakdown
-- `demo/screenshot-polished.png` — shop screen, generated greeting
-- `demo/screenshot-greedy.png` — lowball refusal, PRICE FIRM
-- `demo/screenshot-counter.png` — fair counter 30 to 24, SAVE 6
-- `demo/screenshot-haggle-note.png` — haggle-limit rule note
-- `demo/screenshot-offer-selected.png` — selected offer highlight
-- `demo/screenshot-sound.png` — header Sound on toggle
 
 ## Submission checklist
 
