@@ -1,0 +1,712 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dungeon Shopkeeper</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  body { background: #14101f; color: #efe6d5; font-family: ui-monospace, Menlo, monospace;
+         min-height: 100vh; display: flex; justify-content: center; }
+  #app { width: 100%; max-width: 480px; padding: 14px 14px 28px; }
+  header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+  h1 { font-size: 20px; letter-spacing: 1px; color: #ffd166; }
+  .purse { display: flex; align-items: center; gap: 6px; font-size: 18px; font-weight: bold;
+           background: #241b3a; border: 2px solid #4a3670; border-radius: 10px; padding: 6px 12px; }
+  .purse img { width: 24px; height: 24px; image-rendering: pixelated; }
+  .purse.low { color: #ff6b6b; border-color: #ff6b6b; }
+  .header-actions { display:flex; align-items:center; gap:8px; }
+  #sound-toggle { min-height:44px; padding:8px 10px; font-size:12px; font-weight:bold;
+    color:#ffd166; border-color:#ffd166; background:#241b3a; white-space:nowrap; }
+  #sound-toggle[aria-pressed="false"] { color:#9b8ec4; border-color:#4a3670; }
+  #keeper { display: flex; gap: 12px; align-items: flex-start; background: #1e1733;
+            border: 2px solid #4a3670; border-radius: 14px; padding: 12px; margin-bottom: 12px; }
+  #keeper img { width: 96px; height: 96px; image-rendering: pixelated; flex: none; }
+  #bubble { background: #efe6d5; color: #241b3a; border-radius: 12px; padding: 10px 12px;
+            font-size: 14px; line-height: 1.45; flex: 1; min-height: 64px; }
+  #patience { font-size: 13px; color: #ff8fa3; margin-top: 6px; letter-spacing: 2px; }
+  #day { font-size: 12px; color: #9b8ec4; margin-top: 2px; }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .card { background: #1e1733; border: 2px solid #4a3670; border-radius: 14px; padding: 12px;
+          text-align: center; position: relative; }
+  .card.selected { border-color: #ffd166; }
+  .card.soldout { opacity: .45; }
+  .card img { width: 64px; height: 64px; image-rendering: pixelated; }
+  .card h2 { font-size: 14px; margin: 6px 0 2px; }
+  .card .blurb { font-size: 11px; color: #9b8ec4; line-height: 1.35; min-height: 30px; }
+  .price { font-size: 18px; font-weight: bold; color: #ffd166; margin-top: 6px; }
+  .price .was { font-size: 12px; color: #9b8ec4; text-decoration: line-through; margin-right: 6px; }
+  .price.over { color: #ff6b6b; }
+  .stock { font-size: 11px; color: #9b8ec4; margin-top: 2px; }
+  .firm { font-size: 10px; color: #ff6b6b; letter-spacing: 1px; }
+  .soldout-tag { position: absolute; top: 10px; right: -6px; background: #ff6b6b; color: #14101f;
+                 font-size: 11px; font-weight: bold; padding: 3px 10px; transform: rotate(8deg); border-radius: 4px; }
+  #panel { margin-top: 12px; background: #241b3a; border: 2px solid #ffd166; border-radius: 14px;
+           padding: 14px; display: none; }
+  #panel.open { display: block; }
+  #panel h3 { font-size: 15px; margin-bottom: 4px; }
+  #panel .hint { font-size: 12px; color: #9b8ec4; margin-bottom: 10px; line-height: 1.4; }
+  .offers { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; }
+  button { font-family: inherit; cursor: pointer; border-radius: 10px; border: 2px solid #4a3670;
+           background: #1e1733; color: #efe6d5; padding: 12px 14px; font-size: 15px; min-height: 48px; }
+  button:active { transform: scale(.97); }
+  button:disabled { opacity: .4; cursor: not-allowed; }
+  .offer { flex: 1; }
+  #buy { width: 100%; background: #ffd166; color: #241b3a; border-color: #ffd166; font-weight: bold; font-size: 17px; }
+  #buy:disabled { background: #4a3670; color: #9b8ec4; border-color: #4a3670; }
+  #stash { margin-top: 14px; font-size: 13px; color: #9b8ec4; line-height: 1.6; }
+  #nextday { width: 100%; margin-top: 10px; }
+  #banner { font-size: 12px; color: #9b8ec4; margin-bottom: 10px; }
+  #spec-source { font-size: 11px; color: #6f5fa8; margin-top: 12px; text-align: center; }
+  #howto { display:flex; gap:6px; margin-bottom:10px; }
+  #howto span { flex:1; text-align:center; font-size:11px; color:#cbbcf0;
+    background:#1e1733; border:1px solid #4a3670; border-radius:999px; padding:6px 4px; }
+  #howto b { color:#ffd166; }
+  .card { cursor:pointer; transition:border-color .15s, transform .15s; }
+  .card:hover, .card:focus-visible { border-color:#ffd166; outline:none; transform:translateY(-2px); }
+  .save { display:inline-block; font-size:10px; font-weight:bold; color:#14101f;
+    background:#7be0a3; border-radius:999px; padding:2px 8px; margin-top:4px; letter-spacing:.5px; }
+  .offer small { display:block; font-size:11px; color:#9b8ec4; margin-top:2px; }
+  .offer.risky { border-color:#ff6b6b; border-style:dashed; } .offer.risky small { color:#ff8fa3; }
+  .offer.selected { border-color:#ffd166; border-style:solid; background:#4a3670;
+    box-shadow:0 0 0 2px #ffd166, 0 0 14px rgba(255,209,102,.45); color:#fff3d6; }
+  .offer.selected small { color:#ffd166; }
+  .offer.selected::before { content:"✓ "; color:#ffd166; font-weight:bold; }
+  #toast { position:fixed; left:50%; bottom:22px; transform:translate(-50%,80px);
+    background:#ffd166; color:#241b3a; font-weight:bold; font-size:14px;
+    padding:12px 18px; border-radius:999px; transition:transform .25s; z-index:9;
+    box-shadow:0 8px 24px rgba(0,0,0,.45); pointer-events:none; max-width:92vw; text-align:center; }
+  #toast.show { transform:translate(-50%,0); }
+  #reset { width:100%; margin-top:8px; font-size:12px; min-height:40px; color:#9b8ec4; }
+  #banner { font-style:italic; }
+  .pop { animation:pop .3s; } @keyframes pop { 40% { transform:scale(1.04); } }
+  #goal { background:#241b3a; border:2px solid #ffd166; border-radius:14px;
+    padding:12px; margin-bottom:12px; }
+  #goal h2 { font-size:15px; color:#ffd166; letter-spacing:.5px; margin-bottom:5px; }
+  #goal p { font-size:12px; color:#cbbcf0; line-height:1.5; }
+  #goal .warn { color:#ff8fa3; }
+  #kit { display:flex; gap:6px; flex-wrap:wrap; margin:9px 0; }
+  .kit-chip { flex:1; min-width:92px; text-align:center; font-size:11px; line-height:1.35;
+    border:1px solid #4a3670; border-radius:10px; padding:7px 4px; color:#cbbcf0; background:#1e1733; }
+  .kit-chip.done { border-color:#7be0a3; color:#dfffe9; background:#173326; }
+  .kit-chip b { display:block; font-size:12px; }
+  #scorebar { display:flex; gap:6px; font-size:11px; color:#cbbcf0; }
+  #scorebar span { flex:1; text-align:center; background:#1e1733; border:1px solid #4a3670;
+    border-radius:999px; padding:6px 3px; }
+  #scorebar b { color:#ffd166; }
+  #end { display:none; margin-top:12px; border-radius:14px; padding:16px; text-align:center;
+    border:2px solid #7be0a3; background:#173326; }
+  #end.lost { border-color:#ff6b6b; background:#3a1720; }
+  #end.open { display:block; }
+  #end h2 { font-size:24px; color:#ffd166; letter-spacing:1px; margin-bottom:6px; }
+  #end p { font-size:13px; line-height:1.55; color:#efe6d5; }
+  #end .final-score { font-size:30px; font-weight:bold; color:#ffd166; margin:8px 0 2px; }
+  #again { width:100%; margin-top:12px; background:#ffd166; color:#241b3a;
+    border-color:#ffd166; font-weight:bold; }
+  .shake { animation: shake .3s; }
+  @keyframes shake { 25% { transform: translateX(-4px); } 75% { transform: translateX(4px); } }
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <h1>DUNGEON<br>SHOPKEEPER</h1>
+    <div class="header-actions">
+      <button id="sound-toggle" type="button" aria-pressed="true" aria-label="Mute sounds">🔊 Sound on</button>
+      <div class="purse" id="purse"><img src="data:image/png;base64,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" alt=""><span id="coins">120</span></div>
+    </div>
+  </header>
+  <div id="banner"></div>
+  <div id="howto"><span><b>1</b> Tap an item</span><span><b>2</b> Make an offer</span><span><b>3</b> Buy or walk</span></div>
+
+  <section id="goal" aria-label="How to win">
+    <h2>GOAL: SURVIVE THE DUNGEON</h2>
+    <p>Collect the <b>survival kit</b> before the dungeon opens after <b>Day 3</b>.
+       You have <b>120 coins</b> total. Haggle: list prices total 147 and cannot fit your purse.</p>
+    <div id="kit"></div>
+    <p id="chest-line">The Mystery Chest just sits there, unopened.</p>
+    <p class="warn">Haggle rule: every offer tap counts as a haggle, max 4 per item. Switching offers still counts. After the 4th tap, the price is firm.</p>
+    <p>Score = coins left + stash list value. Win bonus +50.</p>
+    <div id="scorebar"></div>
+  </section>
+
+  <div id="keeper">
+    <img src="data:image/png;base64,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" alt="The reaper shopkeeper">
+    <div style="flex:1">
+      <div id="bubble">Welcome, hero. Tap an item, make me an offer. But know this: my margin is defended. Insult me and the price turns to bone.</div>
+      <div id="patience"></div>
+      <div id="day"></div>
+    </div>
+  </div>
+
+  <div class="grid" id="grid"></div>
+
+  <div id="panel">
+    <h3 id="panel-title"></h3>
+    <p class="hint" id="panel-hint"></p>
+    <div class="offers" id="offers"></div>
+    <button id="buy"></button>
+  </div>
+
+  <section id="end" aria-live="polite">
+    <h2 id="end-title"></h2>
+    <p id="end-reason"></p>
+    <div class="final-score" id="end-score"></div>
+    <p id="end-breakdown"></p>
+    <button id="again">Play again</button>
+  </section>
+
+  <div id="stash"></div>
+  <button id="nextday">Sleep. Next day, fresh stock</button>
+  <button id="reset">Reset game (clear save)</button>
+  <div id="spec-source"></div>
+  <div id="toast" role="status"></div>
+</div>
+
+<script>
+// Dungeon Shopkeeper — defended-economy haggling core.
+// Pure logic, no DOM. Works in browser (window.ShopGame) and Node (module.exports).
+(function (root) {
+  "use strict";
+
+  var CATALOG = [
+    { id: "potion", name: "Healing Potion", sprite: "data:image/png;base64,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", cost: 12, list: 30, stock: 5, blurb: "Restores 50 HP. No refunds if you die anyway." },
+    { id: "sword",  name: "Reaper Sword",   sprite: "data:image/png;base64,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",  cost: 45, list: 95, stock: 2, blurb: "Harvests souls. And discounts, apparently." },
+    { id: "chest",  name: "Mystery Chest",  sprite: "data:image/png;base64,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",  cost: 25, list: 60, stock: 3, blurb: "Could be gold. Could be teeth. No shaking." },
+    { id: "slime",  name: "Slime Buddy",    sprite: "data:image/png;base64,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",  cost: 8,  list: 22, stock: 4, blurb: "Loyal. Squishy. Eats your leftovers." }
+  ];
+  var MARGIN = 0.25;        // shopkeeper never sells below cost * (1 + MARGIN)
+  var GREEDY_RATIO = 0.7;   // offering under 70% of the floor is an insult
+  var MAX_HAGGLES = 3;      // per item, per visit
+  var START_COINS = 120;    // hard budget (rebalanced Dec 14: 100 was too tight)
+  // Offer chips as ratios of current price. Lowball must actually be able to
+  // insult (below floor*GREEDY_RATIO for every item) or the greedy refusal
+  // is unreachable in the UI; fair must never insult. Tested in test.js.
+  var OFFER_RATIOS = [0.25, 0.6, 0.85];
+  var OFFER_LABELS = ["Lowball", "Fair offer", "Near ask"];
+  // Win goal: assemble the survival kit before the dungeon opens after
+  // Day 3. Floors total 57 + 15 + 10 = 82. Purse is 120: list prices
+  // total 147 and cannot fit, so haggling is required (150 was rejected:
+  // the kit would fit at list with no haggling).
+  //
+  // Route balance is enumerated in test.js over offer-chip purchase plans.
+  // Three viable strategy families fit the 120 purse; hybrids and
+  // no-haggle plans do not. Multi-day price resets do not beat the minima.
+  var GOAL_DAYS = 3;
+  var GOAL_KIT = { sword: 1, potion: 1, slime: 1 };
+  var WIN_BONUS = 50;
+  var CHEST_SECRET_BONUS = 25;
+
+  function floorPrice(item) { return Math.ceil(item.cost * (1 + MARGIN)); }
+
+  function newGame(saved) {
+    var g = {
+      coins: START_COINS,
+      stash: {},            // itemId -> count owned
+      patience: 3,          // shopkeeper patience hearts
+      day: 1,
+      status: "playing",    // playing | won | lost
+      endReason: "",
+      secretBonus: 0,
+      chestTriggered: false,
+      items: CATALOG.map(function (c) {
+        return { id: c.id, stock: c.stock, price: c.list, haggles: 0, firm: false };
+      }),
+      log: []
+    };
+    if (saved) {
+      if (typeof saved.coins === "number") g.coins = saved.coins;
+      if (saved.stash) g.stash = saved.stash;
+      if (typeof saved.day === "number") g.day = Math.min(GOAL_DAYS, Math.max(1, saved.day));
+      if (saved.status === "won" || saved.status === "lost") g.status = saved.status;
+      if (typeof saved.endReason === "string") g.endReason = saved.endReason;
+      if (typeof saved.secretBonus === "number") g.secretBonus = saved.secretBonus;
+      if (saved.chestTriggered) g.chestTriggered = true;
+    }
+    return g;
+  }
+
+  function catalogOf(id) { return CATALOG.filter(function (c) { return c.id === id; })[0]; }
+  function stateOf(g, id) { return g.items.filter(function (i) { return i.id === id; })[0]; }
+
+  function stashValue(g) {
+    return CATALOG.reduce(function (sum, c) { return sum + c.list * (g.stash[c.id] || 0); }, 0);
+  }
+  function goalProgress(g) {
+    var kit = Object.keys(GOAL_KIT).map(function (id) {
+      var owned = g.stash[id] || 0;
+      return { id: id, name: catalogOf(id).name, owned: owned,
+               needed: GOAL_KIT[id], done: owned >= GOAL_KIT[id] };
+    });
+    var missing = kit.filter(function (k) { return !k.done; });
+    // Cheapest the missing kit could ever be: defended margin floors.
+    var missingFloorCost = missing.reduce(function (sum, k) {
+      return sum + floorPrice(catalogOf(k.id)) * (k.needed - k.owned);
+    }, 0);
+    return { kit: kit, missing: missing, complete: missing.length === 0,
+             missingFloorCost: missingFloorCost,
+             daysLeft: Math.max(0, GOAL_DAYS - g.day + (g.status === "playing" ? 1 : 0)) };
+  }
+  // Score is explainable on screen: coins left + stash list value, plus
+  // any bonuses earned during the run.
+  function score(g) {
+    var value = stashValue(g);
+    var bonus = g.status === "won" ? WIN_BONUS : 0;
+    var secret = g.secretBonus || 0;
+    return { coins: g.coins, stashValue: value, winBonus: bonus,
+             secretBonus: secret, total: g.coins + value + bonus + secret };
+  }
+  function evaluate(g) {
+    if (g.status !== "playing") return g;
+    var p = goalProgress(g);
+    if (p.complete) {
+      g.status = "won";
+      g.endReason = "Survival kit complete. You are ready for the dungeon.";
+    } else if (g.coins < p.missingFloorCost) {
+      g.status = "lost";
+      g.endReason = "Not enough coins left for the missing kit, even at the shopkeeper's lowest defended prices.";
+    }
+    return g;
+  }
+
+  // Haggle: player offers `offer` coins for one unit.
+  // Returns {verdict: 'accept'|'counter'|'refuse'|'greedy'|'soldout'|'firm', price, message}
+  function haggle(g, id, offer) {
+    var cat = catalogOf(id), st = stateOf(g, id), floor = floorPrice(cat);
+    if (g.status !== "playing") return { verdict: "ended", price: st.price, message: "This run has ended. Start a new game, hero." };
+    if (g.patience <= 0) return { verdict: "closed", price: st.price, message: "No patience left. The shop is closed until tomorrow." };
+    if (st.stock <= 0) return { verdict: "soldout", price: st.price, message: "Sold out. The shelf is bare, hero." };
+    if (st.firm) return { verdict: "firm", price: st.price, message: "That price is carved in bone. Take it or leave it." };
+    if (offer >= st.price) {
+      st.price = Math.max(offer, floor);
+      return { verdict: "accept", price: st.price, message: "A generous soul. Done." };
+    }
+    if (offer < floor * GREEDY_RATIO) {
+      // Insult: any discount already won is withdrawn, price snaps back
+      // to list and turns FIRM. (Stops lowball-locking a haggled price.)
+      g.patience = Math.max(0, g.patience - 1);
+      st.price = cat.list;
+      st.firm = true;
+      return { verdict: "greedy", price: st.price, message: "Insulting. I reap souls, not losses. Discount withdrawn: price is FIRM at list." };
+    }
+    st.haggles += 1;
+    if (st.haggles > MAX_HAGGLES) {
+      st.firm = true;
+      return { verdict: "refuse", price: st.price, message: "Enough. My margin is not a dungeon to loot. FIRM." };
+    }
+    if (offer >= floor) {
+      // Meet partway, but never below the margin floor.
+      var counter = Math.max(floor, Math.round((offer + st.price) / 2));
+      if (counter <= offer + 1) {
+        st.price = Math.max(offer, floor);
+        return { verdict: "accept", price: st.price, message: "Fine. You drive a hard bargain." };
+      }
+      st.price = counter;
+      return { verdict: "counter", price: counter, message: "I can do " + counter + ". I have a crypt to maintain." };
+    }
+    // Below floor but not insulting: counter at the floor.
+    st.price = Math.max(floor, Math.round((floor + st.price) / 2));
+    return { verdict: "counter", price: st.price, message: "Below my margin, hero. " + st.price + " is as low as death goes." };
+  }
+
+  // Buy one unit at current price. Hard budget: never overspend.
+  function buy(g, id) {
+    var st = stateOf(g, id);
+    if (g.status !== "playing") return { ok: false, reason: "ended", message: "This run has ended." };
+    if (g.patience <= 0) return { ok: false, reason: "closed", message: "No patience left. The shop is closed until tomorrow." };
+    if (st.stock <= 0) return { ok: false, reason: "soldout", message: "Sold out." };
+    if (st.price > g.coins) return { ok: false, reason: "budget", message: "Your purse says no. " + st.price + " coins, you have " + g.coins + "." };
+    g.coins -= st.price;
+    st.stock -= 1;
+    g.stash[id] = (g.stash[id] || 0) + 1;
+    // Special-case purchase handling.
+    var triggered = false;
+    if (id === "chest" && g.day >= 2 && !g.chestTriggered) {
+      triggered = true;
+      g.chestTriggered = true;
+      g.stash.chest -= 1;
+      if (g.stash.chest <= 0) delete g.stash.chest;
+      g.stash.slime = (g.stash.slime || 0) + 1;
+      g.secretBonus = (g.secretBonus || 0) + CHEST_SECRET_BONUS;
+    }
+    evaluate(g);
+    return { ok: true, price: st.price, coinsLeft: g.coins, stockLeft: st.stock,
+             triggered: triggered,
+             message: triggered
+               ? "The chest clicks open on its own... A Slime Buddy hops out! Secret cache bonus +" + CHEST_SECRET_BONUS + "."
+               : "Sold for " + st.price + ". Pleasure doing business with the living." };
+  }
+
+  function nextDay(g) {
+    if (g.status !== "playing") return g;
+    if (g.day >= GOAL_DAYS) {
+      g.status = "lost";
+      g.endReason = "The dungeon opened after Day " + GOAL_DAYS + " and your survival kit was incomplete.";
+      return g;
+    }
+    g.day += 1;
+    g.patience = 3;
+    g.items = CATALOG.map(function (c) {
+      return { id: c.id, stock: c.stock, price: c.list, haggles: 0, firm: false };
+    });
+    return g;
+  }
+
+  var api = { CATALOG: CATALOG, MARGIN: MARGIN, GREEDY_RATIO: GREEDY_RATIO,
+              MAX_HAGGLES: MAX_HAGGLES, START_COINS: START_COINS,
+              OFFER_RATIOS: OFFER_RATIOS, OFFER_LABELS: OFFER_LABELS,
+              GOAL_DAYS: GOAL_DAYS, GOAL_KIT: GOAL_KIT, WIN_BONUS: WIN_BONUS,
+              CHEST_SECRET_BONUS: CHEST_SECRET_BONUS,
+              floorPrice: floorPrice, newGame: newGame, haggle: haggle, buy: buy,
+              nextDay: nextDay, stashValue: stashValue, goalProgress: goalProgress,
+              score: score, evaluate: evaluate };
+  if (typeof module !== "undefined" && module.exports) module.exports = api;
+  root.ShopGame = api;
+})(typeof window !== "undefined" ? window : globalThis);
+
+// Generated via Thesys OpenUI Gateway (google/gemini-3.6-flash-free). Static fallback lives in index.html.
+// Generated via Thesys OpenUI Gateway (google/gemini-3.6-flash-free). Static fallback lives in index.html.
+window.GENERATED_SPEC = {"greeting": "Ah, another soul clinging to life... and their coin pouch. State your business before your timer runs out.", "itemPitch": "The {item} will cost you {price} coins. A small price to delay the inevitable, wouldn't you say?", "greedyLine": "Your insultingly low offer almost made me harvest you on the spot. The price remains firm.", "counterLine": "I am a collector of souls, not a charity. Pay {price} coins or face the cold embrace of reality.", "acceptLine": "A sensible exchange. May this purchase stave off your visit to my domain a little longer.", "soldOutLine": "My shelves are as empty as your future prospects. Return when I have reaped more inventory.", "banner": "Dungeon Shopkeeper: Haggle for your life."};
+
+</script>
+<script>
+window.__initShop = function (isSample) {
+  var S = window.ShopGame;
+  var saved = null;
+  try { saved = JSON.parse(localStorage.getItem("dungeon-shopkeeper") || "null"); } catch (e) {}
+  if (!saved || saved.version !== 4) saved = null; // route rebalance: old saves restart fresh
+  var g = S.newGame(saved);
+  var selected = null;
+  var selectedOffer = null; // index of last tapped offer chip (highlight follows the tap)
+  var $ = function (id) { return document.getElementById(id); };
+
+  // Synthesized WebAudio SFX: no audio assets, works offline/file://.
+  // Autoplay-safe: the AudioContext is created/resumed only inside sfx(),
+  // and sfx() is called only from tap/click/key handlers, never on load.
+  var soundOn = true;
+  try { soundOn = localStorage.getItem("dungeon-shopkeeper-sound") !== "off"; } catch (e) {}
+  var audioCtx = null, masterGain = null;
+  function updateSoundToggle() {
+    var b = $("sound-toggle");
+    if (!b) return;
+    b.textContent = soundOn ? "🔊 Sound on" : "🔇 Muted";
+    b.setAttribute("aria-pressed", soundOn);
+    b.setAttribute("aria-label", soundOn ? "Mute sounds" : "Unmute sounds");
+    b.title = soundOn ? "Mute sounds" : "Unmute sounds";
+  }
+  function ensureAudio() {
+    if (!soundOn) return null;
+    var AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return null;
+    if (!audioCtx) {
+      audioCtx = new AC();
+      masterGain = audioCtx.createGain();
+      masterGain.gain.value = 0.55;
+      masterGain.connect(audioCtx.destination);
+    }
+    if (audioCtx.state === "suspended") {
+      var p = audioCtx.resume();
+      if (p && p.catch) p.catch(function () {});
+    }
+    return audioCtx;
+  }
+  function tone(freq, duration, type, delay, volume, endFreq) {
+    var ctx = ensureAudio();
+    if (!ctx) return;
+    var t = ctx.currentTime + (delay || 0);
+    var osc = ctx.createOscillator(), gain = ctx.createGain();
+    osc.type = type || "sine";
+    osc.frequency.setValueAtTime(freq, t);
+    if (endFreq) osc.frequency.exponentialRampToValueAtTime(Math.max(20, endFreq), t + duration);
+    gain.gain.setValueAtTime(0.0001, t);
+    gain.gain.exponentialRampToValueAtTime(volume || 0.12, t + 0.012);
+    gain.gain.exponentialRampToValueAtTime(0.0001, t + duration);
+    osc.connect(gain); gain.connect(masterGain);
+    osc.start(t); osc.stop(t + duration + 0.03);
+  }
+  function noiseBurst(duration, delay, volume, filterType, filterFreq) {
+    var ctx = ensureAudio();
+    if (!ctx) return;
+    var t = ctx.currentTime + (delay || 0);
+    var len = Math.max(1, Math.floor(ctx.sampleRate * duration));
+    var buffer = ctx.createBuffer(1, len, ctx.sampleRate);
+    var data = buffer.getChannelData(0);
+    for (var i = 0; i < len; i++) data[i] = (Math.random() * 2 - 1) * (1 - i / len);
+    var src = ctx.createBufferSource(); src.buffer = buffer;
+    var filter = ctx.createBiquadFilter();
+    filter.type = filterType || "bandpass"; filter.frequency.value = filterFreq || 2400;
+    var gain = ctx.createGain();
+    gain.gain.setValueAtTime(volume || 0.05, t);
+    gain.gain.exponentialRampToValueAtTime(0.0001, t + duration);
+    src.connect(filter); filter.connect(gain); gain.connect(masterGain);
+    src.start(t); src.stop(t + duration + 0.03);
+  }
+  // One mocking trombone "wah": sawtooth through a sweeping lowpass filter
+  // (the wah) with a little pitch droop at the end of each note.
+  function tromboneWah(freq, delay, duration, volume, endFreq) {
+    var ctx = ensureAudio();
+    if (!ctx) return;
+    var t = ctx.currentTime + (delay || 0);
+    var osc = ctx.createOscillator(), gain = ctx.createGain(), filter = ctx.createBiquadFilter();
+    osc.type = "sawtooth";
+    osc.frequency.setValueAtTime(freq, t);
+    osc.frequency.setValueAtTime(freq, t + duration * 0.55);
+    osc.frequency.exponentialRampToValueAtTime(Math.max(20, endFreq || freq * 0.94), t + duration);
+    filter.type = "lowpass"; filter.Q.value = 7;
+    filter.frequency.setValueAtTime(420, t);
+    filter.frequency.exponentialRampToValueAtTime(1500, t + duration * 0.35);
+    filter.frequency.exponentialRampToValueAtTime(380, t + duration);
+    gain.gain.setValueAtTime(0.0001, t);
+    gain.gain.exponentialRampToValueAtTime(volume || 0.11, t + 0.035);
+    gain.gain.setValueAtTime(volume || 0.11, t + Math.max(0.04, duration - 0.07));
+    gain.gain.exponentialRampToValueAtTime(0.0001, t + duration);
+    osc.connect(filter); filter.connect(gain); gain.connect(masterGain);
+    osc.start(t); osc.stop(t + duration + 0.03);
+  }
+  function sfx(name) {
+    if (!soundOn) return;
+    if (name === "tap") {
+      tone(620, 0.07, "square", 0, 0.07, 880);
+    } else if (name === "counter") {
+      tone(523.25, 0.09, "triangle", 0, 0.14);
+      tone(783.99, 0.14, "triangle", 0.07, 0.14);
+    } else if (name === "firm") {
+      tone(170, 0.28, "sawtooth", 0, 0.15, 72);
+      tone(82, 0.22, "square", 0, 0.1, 55);
+      noiseBurst(0.12, 0, 0.05, "lowpass", 520);
+    } else if (name === "buy") {
+      tone(987.77, 0.09, "triangle", 0, 0.14);
+      tone(1318.51, 0.1, "triangle", 0.06, 0.14);
+      tone(1567.98, 0.16, "triangle", 0.12, 0.13);
+      noiseBurst(0.16, 0.02, 0.025, "highpass", 5200);
+    } else if (name === "win") {
+      tone(523.25, 0.14, "triangle", 0, 0.15);
+      tone(659.25, 0.14, "triangle", 0.11, 0.15);
+      tone(783.99, 0.16, "triangle", 0.22, 0.15);
+      tone(1046.5, 0.34, "triangle", 0.34, 0.16);
+      noiseBurst(0.3, 0.34, 0.02, "highpass", 6200);
+    } else if (name === "lose") {
+      // Mocking wah-wah trombone: descending semitones, long final droop.
+      tromboneWah(233.08, 0, 0.24, 0.11);          // Bb3 wah
+      tromboneWah(220.0, 0.27, 0.24, 0.11);        // A3 wah
+      tromboneWah(207.65, 0.54, 0.24, 0.11);       // Ab3 wah
+      tromboneWah(196.0, 0.81, 0.72, 0.12, 146.83); // G3 wahhh, drooping to D3
+    }
+  }
+  updateSoundToggle();
+  $("sound-toggle").addEventListener("click", function () {
+    soundOn = !soundOn;
+    try { localStorage.setItem("dungeon-shopkeeper-sound", soundOn ? "on" : "off"); } catch (e) {}
+    updateSoundToggle();
+    if (soundOn) sfx("tap");
+    toast(soundOn ? "Sound on" : "Sound muted");
+  });
+  var SPEC = (window.GENERATED_SPEC && typeof window.GENERATED_SPEC === "object")
+    ? window.GENERATED_SPEC : null;
+  function fill(tpl, c, price) {
+    return String(tpl).replace("{item}", c ? c.name : "").replace("{price}", price);
+  }
+  if (SPEC) {
+    if (SPEC.greeting) $("bubble").textContent = SPEC.greeting;
+    if (SPEC.banner) $("banner").textContent = SPEC.banner;
+  }
+  $("spec-source").textContent = SPEC
+    ? (isSample ? "Dialogue spec: SAMPLE (hand-written preview, ?spec=sample)"
+                : "Dialogue spec: generated via Thesys OpenUI Gateway (google/gemini-3.6-flash-free)")
+    : "Dialogue spec: static fallback (no Gateway spec loaded)";
+
+  function save() {
+    try { localStorage.setItem("dungeon-shopkeeper",
+      JSON.stringify({ version: 4, coins: g.coins, stash: g.stash, day: g.day,
+                       status: g.status, endReason: g.endReason,
+                       secretBonus: g.secretBonus, chestTriggered: g.chestTriggered })); } catch (e) {}
+  }
+  function say(msg) { $("bubble").textContent = msg;
+    var b = $("bubble"); b.classList.remove("pop"); void b.offsetWidth; b.classList.add("pop"); }
+  var toastTimer = null;
+  function toast(msg) { var t = $("toast"); t.textContent = msg; t.classList.add("show");
+    clearTimeout(toastTimer); toastTimer = setTimeout(function () { t.classList.remove("show"); }, 2200); }
+  function cat(id) { return S.CATALOG.filter(function (c) { return c.id === id; })[0]; }
+  function st(id) { return g.items.filter(function (i) { return i.id === id; })[0]; }
+
+  function render() {
+    $("coins").textContent = g.coins;
+    $("purse").className = "purse" + (g.coins < 20 ? " low" : "");
+    $("patience").textContent = "Patience " + "♥".repeat(g.patience) + "♡".repeat(3 - g.patience);
+    $("day").textContent = "Day " + g.day + " of " + S.GOAL_DAYS +
+      " · hard budget: you cannot spend coins you do not have";
+    var prog = S.goalProgress(g), sc = S.score(g);
+    $("chest-line").textContent = g.chestTriggered
+      ? "The Mystery Chest opened on its own. A Slime Buddy was inside."
+      : "The Mystery Chest just sits there, unopened.";
+    $("kit").innerHTML = prog.kit.map(function (k) {
+      return '<div class="kit-chip' + (k.done ? " done" : "") + '"><b>' +
+        (k.done ? "✓ " : "○ ") + k.name + "</b>" + k.owned + " / " + k.needed + "</div>";
+    }).join("");
+    $("scorebar").innerHTML =
+      "<span>Day <b>" + g.day + "/" + S.GOAL_DAYS + "</b></span>" +
+      "<span>Coins <b>" + sc.coins + "</b></span>" +
+      "<span>Stash value <b>" + sc.stashValue + "</b></span>" +
+      "<span>Score <b>" + sc.total + "</b></span>";
+    var end = $("end");
+    if (g.status === "playing") { end.className = ""; }
+    else {
+      end.className = "open" + (g.status === "lost" ? " lost" : "");
+      $("end-title").textContent = g.status === "won" ? "YOU WIN" : "GAME OVER";
+      $("end-reason").textContent = g.endReason;
+      $("end-score").textContent = "Score " + sc.total;
+      $("end-breakdown").textContent = sc.coins + " coins left + " + sc.stashValue +
+        " stash value" + (sc.winBonus ? " + " + sc.winBonus + " win bonus" : "") +
+        (sc.secretBonus ? " + " + sc.secretBonus + " secret bonus" : "") +
+        " · Day " + g.day + " of " + S.GOAL_DAYS;
+    }
+    $("nextday").disabled = g.status !== "playing";
+    $("nextday").textContent = g.status !== "playing" ? "Run ended"
+      : g.patience <= 0 && g.day < S.GOAL_DAYS ? "Shop closed. Sleep to Day " + (g.day + 1)
+      : g.day >= S.GOAL_DAYS ? "Final night: open the dungeon"
+      : "Sleep. Next day, fresh stock";
+
+    $("grid").innerHTML = S.CATALOG.map(function (c) {
+      var s = st(c.id), out = s.stock <= 0;
+      var price = (s.price < c.list ? '<span class="was">' + c.list + '</span>' : "") + s.price + " coins";
+      return '<div class="card' + (selected === c.id ? " selected" : "") + (out ? " soldout" : "") +
+        '" data-id="' + c.id + '" tabindex="0" role="button" aria-pressed="' +
+        (selected === c.id) + '" aria-label="' + c.name + ", " + s.price + ' coins">' +
+        (out ? '<div class="soldout-tag">SOLD OUT</div>' : "") +
+        '<img src="' + c.sprite + '" alt="' + c.name + '">' +
+        "<h2>" + c.name + "</h2>" +
+        '<p class="blurb">' + c.blurb + "</p>" +
+        '<div class="price' + (s.price > g.coins && !out ? " over" : "") + '">' + price + "</div>" +
+        '<div class="stock">Stock: ' + s.stock + "</div>" +
+        (s.firm && !out ? '<div class="firm">PRICE FIRM</div>' : "") +
+        (!out && s.price < c.list ? '<div><span class="save">SAVE ' + (c.list - s.price) + "</span></div>" : "") +
+        "</div>";
+    }).join("");
+
+    Array.prototype.forEach.call(document.querySelectorAll(".card"), function (el) {
+      el.addEventListener("click", function () { select(el.getAttribute("data-id")); });
+      el.addEventListener("keydown", function (e) {
+        if (e.key === "Enter" || e.key === " ") { e.preventDefault(); select(el.getAttribute("data-id")); }
+      });
+    });
+
+    var owned = Object.keys(g.stash).filter(function (k) { return g.stash[k] > 0; });
+    $("stash").textContent = owned.length
+      ? "Your stash: " + owned.map(function (k) { return cat(k).name + " x" + g.stash[k]; }).join(" · ")
+      : "Your stash is empty. The dungeon awaits, unprepared.";
+    renderPanel();
+    save();
+  }
+
+  function renderPanel() {
+    var panel = $("panel");
+    if (!selected) { panel.className = ""; return; }
+    var c = cat(selected), s = st(selected);
+    panel.className = "open";
+    $("panel-title").textContent = c.name + " — " + s.price + " coins";
+    $("panel-hint").textContent = g.status !== "playing" ? "This run has ended. Play again to retry the kit."
+      : g.patience <= 0 ? "No patience left. The shop is closed until tomorrow."
+      : s.stock <= 0 ? "Sold out. Come back tomorrow."
+      : s.firm ? "The price is firm. Haggling is over for this one."
+      : "Tap an offer. Fair offers get a counter. Greedy ones end the haggle, and my patience with it.";
+    var offers = S.OFFER_RATIOS.map(function (r) { return Math.max(1, Math.round(s.price * r)); });
+    $("offers").innerHTML = offers.map(function (o, i) {
+      return '<button class="offer' + (i === 0 ? " risky" : "") +
+        (selectedOffer === i ? " selected" : "") + '" data-offer="' + o +
+        '" data-offer-index="' + i + '" aria-pressed="' + (selectedOffer === i) + '"' +
+        (s.stock <= 0 || s.firm || g.status !== "playing" || g.patience <= 0 ? " disabled" : "") + ">Offer " + o +
+        "<small>" + S.OFFER_LABELS[i] + (i === 0 ? " · risky" : "") + "</small></button>";
+    }).join("");
+    if (!s.firm && s.stock > 0 && g.status === "playing" && g.patience > 0)
+      $("panel-hint").textContent += " Every offer tap counts as a haggle (max 4 per item; switching offers still counts), then the price is firm. Haggles used: " + s.haggles + "/" + (S.MAX_HAGGLES + 1) + ".";
+    Array.prototype.forEach.call(document.querySelectorAll(".offer"), function (el) {
+      el.addEventListener("click", function () {
+        selectedOffer = parseInt(el.getAttribute("data-offer-index"), 10);
+        Array.prototype.forEach.call(document.querySelectorAll(".offer"), function (b) {
+          var on = parseInt(b.getAttribute("data-offer-index"), 10) === selectedOffer;
+          b.classList.toggle("selected", on);
+          b.setAttribute("aria-pressed", on);
+        });
+        var r = S.haggle(g, selected, parseInt(el.getAttribute("data-offer"), 10));
+        var line = SPEC && { greedy: SPEC.greedyLine, counter: SPEC.counterLine,
+                             accept: SPEC.acceptLine, soldout: SPEC.soldOutLine }[r.verdict];
+        say(line ? fill(line, cat(selected), r.price) : r.message);
+        if (r.verdict === "counter" || r.verdict === "accept") sfx("counter");
+        else sfx("firm"); // greedy / refuse / firm / soldout / closed / ended
+        if (r.verdict === "greedy") { $("keeper").classList.remove("shake"); void $("keeper").offsetWidth; $("keeper").classList.add("shake"); }
+        render();
+      });
+    });
+    var buy = $("buy");
+    buy.textContent = g.status !== "playing" ? "Run ended"
+      : g.patience <= 0 ? "Shop closed until tomorrow"
+      : s.stock <= 0 ? "Sold out"
+      : s.price > g.coins ? "Not enough coins (" + s.price + " > " + g.coins + ")"
+      : "Buy for " + s.price + " coins";
+    buy.disabled = g.status !== "playing" || g.patience <= 0 || s.stock <= 0 || s.price > g.coins;
+  }
+
+  function select(id) {
+    sfx("tap");
+    if (selected !== id) selectedOffer = null;
+    selected = id;
+    var c = cat(id), s = st(id);
+    say(s.stock <= 0 ? (SPEC && SPEC.soldOutLine ? fill(SPEC.soldOutLine, c, s.price)
+                        : "The " + c.name + "? Gone. Heroes before you were quicker.")
+        : (SPEC && SPEC.itemPitch ? fill(SPEC.itemPitch, c, s.price)
+           : "The " + c.name + ". " + s.price + " coins. Make an offer, if you dare."));
+    render();
+    $("panel").scrollIntoView({ behavior: "smooth", block: "nearest" });
+  }
+
+  $("buy").addEventListener("click", function () {
+    if (!selected) return;
+    var r = S.buy(g, selected);
+    if (g.status === "won") sfx("win");
+    else if (g.status === "lost") sfx("lose");
+    else if (r.ok) sfx("buy");
+    else sfx("firm");
+    say(r.triggered ? r.message + (g.status === "won" ? " Kit complete. You are ready, hero." : "")
+        : g.status === "won" ? "Kit complete. The dungeon may open. You are ready, hero."
+        : g.status === "lost" ? g.endReason
+        : r.ok && SPEC && SPEC.acceptLine ? SPEC.acceptLine : r.message);
+    if (r.triggered) toast("Chest opened! Slime Buddy hops out · secret bonus +25");
+    else if (r.ok) toast("Bought " + cat(selected).name + " for " + r.price + " coins · " + r.coinsLeft + " left");
+    if (g.status !== "playing") setTimeout(function () {
+      $("end").scrollIntoView({ behavior: "smooth", block: "center" }); }, 60);
+    render();
+  });
+  $("nextday").addEventListener("click", function () {
+    S.nextDay(g);
+    if (g.status === "lost") sfx("lose"); else sfx("tap");
+    selected = null; selectedOffer = null;
+    say(g.status === "lost" ? g.endReason
+        : "Day " + g.day + " of " + S.GOAL_DAYS + ". Fresh stock, same defended margins. Finish the kit.");
+    render();
+    if (g.status !== "playing") setTimeout(function () {
+      $("end").scrollIntoView({ behavior: "smooth", block: "center" }); }, 60);
+  });
+
+  function freshRun() {
+    sfx("tap");
+    try { localStorage.removeItem("dungeon-shopkeeper"); } catch (e) {}
+    g = S.newGame(); selected = null; selectedOffer = null;
+    say("New run. Collect Sword, Potion and Slime Buddy within 3 days. 120 coins. Haggle, hero.");
+    toast("New game · Day 1 of 3 · 120 coins");
+    render();
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+  $("again").addEventListener("click", freshRun);
+  var resetArmed = false;
+  $("reset").addEventListener("click", function () {
+    if (!resetArmed) { sfx("tap"); resetArmed = true; this.textContent = "Tap again to confirm reset"; return; }
+    resetArmed = false; this.textContent = "Reset game (clear save)";
+    freshRun();
+  });
+
+  render();
+};
+window.__initShop(false);
+</script>
+</body>
+</html>

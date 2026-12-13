@@ -1,0 +1,26 @@
+{
+  "status": "ok",
+  "model": "google/gemini-3.6-flash-free",
+  "usage": {
+    "prompt_tokens": 180,
+    "completion_tokens": 167,
+    "total_tokens": 347,
+    "prompt_tokens_details": {
+      "cached_tokens": 0,
+      "audio_tokens": 0
+    },
+    "completion_tokens_details": {
+      "reasoning_tokens": 0
+    }
+  },
+  "spec": {
+    "greeting": "Ah, another soul clinging to life... and their coin pouch. State your business before your timer runs out.",
+    "itemPitch": "The {item} will cost you {price} coins. A small price to delay the inevitable, wouldn't you say?",
+    "greedyLine": "Your insultingly low offer almost made me harvest you on the spot. The price remains firm.",
+    "counterLine": "I am a collector of souls, not a charity. Pay {price} coins or face the cold embrace of reality.",
+    "acceptLine": "A sensible exchange. May this purchase stave off your visit to my domain a little longer.",
+    "soldOutLine": "My shelves are as empty as your future prospects. Return when I have reaped more inventory.",
+    "banner": "Dungeon Shopkeeper: Haggle for your life."
+  },
+  "raw_content": "{\"greeting\":\"Ah, another soul clinging to life... and their coin pouch. State your business before your timer runs out.\",\"itemPitch\":\"The {item} will cost you {price} coins. A small price to delay the inevitable, wouldn't you say?\",\"greedyLine\":\"Your insultingly low offer almost made me harvest you on the spot. The price remains firm.\",\"counterLine\":\"I am a collector of souls, not a charity. Pay {price} coins or face the cold embrace of reality.\",\"acceptLine\":\"A sensible exchange. May this purchase stave off your visit to my domain a little longer.\",\"soldOutLine\":\"My shelves are as empty as your future prospects. Return when I have reaped more inventory.\",\"banner\":\"Dungeon Shopkeeper: Haggle for your life.\"}"
+}

@@ -1,0 +1,517 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dungeon Shopkeeper</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  body { background: #14101f; color: #efe6d5; font-family: ui-monospace, Menlo, monospace;
+         min-height: 100vh; display: flex; justify-content: center; }
+  #app { width: 100%; max-width: 480px; padding: 14px 14px 28px; }
+  header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+  h1 { font-size: 20px; letter-spacing: 1px; color: #ffd166; }
+  .purse { display: flex; align-items: center; gap: 6px; font-size: 18px; font-weight: bold;
+           background: #241b3a; border: 2px solid #4a3670; border-radius: 10px; padding: 6px 12px; }
+  .purse img { width: 24px; height: 24px; image-rendering: pixelated; }
+  .purse.low { color: #ff6b6b; border-color: #ff6b6b; }
+  .header-actions { display:flex; align-items:center; gap:8px; }
+  #sound-toggle { min-height:44px; padding:8px 10px; font-size:12px; font-weight:bold;
+    color:#ffd166; border-color:#ffd166; background:#241b3a; white-space:nowrap; }
+  #sound-toggle[aria-pressed="false"] { color:#9b8ec4; border-color:#4a3670; }
+  #keeper { display: flex; gap: 12px; align-items: flex-start; background: #1e1733;
+            border: 2px solid #4a3670; border-radius: 14px; padding: 12px; margin-bottom: 12px; }
+  #keeper img { width: 96px; height: 96px; image-rendering: pixelated; flex: none; }
+  #bubble { background: #efe6d5; color: #241b3a; border-radius: 12px; padding: 10px 12px;
+            font-size: 14px; line-height: 1.45; flex: 1; min-height: 64px; }
+  #patience { font-size: 13px; color: #ff8fa3; margin-top: 6px; letter-spacing: 2px; }
+  #day { font-size: 12px; color: #9b8ec4; margin-top: 2px; }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .card { background: #1e1733; border: 2px solid #4a3670; border-radius: 14px; padding: 12px;
+          text-align: center; position: relative; }
+  .card.selected { border-color: #ffd166; }
+  .card.soldout { opacity: .45; }
+  .card img { width: 64px; height: 64px; image-rendering: pixelated; }
+  .card h2 { font-size: 14px; margin: 6px 0 2px; }
+  .card .blurb { font-size: 11px; color: #9b8ec4; line-height: 1.35; min-height: 30px; }
+  .price { font-size: 18px; font-weight: bold; color: #ffd166; margin-top: 6px; }
+  .price .was { font-size: 12px; color: #9b8ec4; text-decoration: line-through; margin-right: 6px; }
+  .price.over { color: #ff6b6b; }
+  .stock { font-size: 11px; color: #9b8ec4; margin-top: 2px; }
+  .firm { font-size: 10px; color: #ff6b6b; letter-spacing: 1px; }
+  .soldout-tag { position: absolute; top: 10px; right: -6px; background: #ff6b6b; color: #14101f;
+                 font-size: 11px; font-weight: bold; padding: 3px 10px; transform: rotate(8deg); border-radius: 4px; }
+  #panel { margin-top: 12px; background: #241b3a; border: 2px solid #ffd166; border-radius: 14px;
+           padding: 14px; display: none; }
+  #panel.open { display: block; }
+  #panel h3 { font-size: 15px; margin-bottom: 4px; }
+  #panel .hint { font-size: 12px; color: #9b8ec4; margin-bottom: 10px; line-height: 1.4; }
+  .offers { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; }
+  button { font-family: inherit; cursor: pointer; border-radius: 10px; border: 2px solid #4a3670;
+           background: #1e1733; color: #efe6d5; padding: 12px 14px; font-size: 15px; min-height: 48px; }
+  button:active { transform: scale(.97); }
+  button:disabled { opacity: .4; cursor: not-allowed; }
+  .offer { flex: 1; }
+  #buy { width: 100%; background: #ffd166; color: #241b3a; border-color: #ffd166; font-weight: bold; font-size: 17px; }
+  #buy:disabled { background: #4a3670; color: #9b8ec4; border-color: #4a3670; }
+  #stash { margin-top: 14px; font-size: 13px; color: #9b8ec4; line-height: 1.6; }
+  #nextday { width: 100%; margin-top: 10px; }
+  #banner { font-size: 12px; color: #9b8ec4; margin-bottom: 10px; }
+  #spec-source { font-size: 11px; color: #6f5fa8; margin-top: 12px; text-align: center; }
+  #howto { display:flex; gap:6px; margin-bottom:10px; }
+  #howto span { flex:1; text-align:center; font-size:11px; color:#cbbcf0;
+    background:#1e1733; border:1px solid #4a3670; border-radius:999px; padding:6px 4px; }
+  #howto b { color:#ffd166; }
+  .card { cursor:pointer; transition:border-color .15s, transform .15s; }
+  .card:hover, .card:focus-visible { border-color:#ffd166; outline:none; transform:translateY(-2px); }
+  .save { display:inline-block; font-size:10px; font-weight:bold; color:#14101f;
+    background:#7be0a3; border-radius:999px; padding:2px 8px; margin-top:4px; letter-spacing:.5px; }
+  .offer small { display:block; font-size:11px; color:#9b8ec4; margin-top:2px; }
+  .offer.risky { border-color:#ff6b6b; border-style:dashed; } .offer.risky small { color:#ff8fa3; }
+  .offer.selected { border-color:#ffd166; border-style:solid; background:#4a3670;
+    box-shadow:0 0 0 2px #ffd166, 0 0 14px rgba(255,209,102,.45); color:#fff3d6; }
+  .offer.selected small { color:#ffd166; }
+  .offer.selected::before { content:"✓ "; color:#ffd166; font-weight:bold; }
+  #toast { position:fixed; left:50%; bottom:22px; transform:translate(-50%,80px);
+    background:#ffd166; color:#241b3a; font-weight:bold; font-size:14px;
+    padding:12px 18px; border-radius:999px; transition:transform .25s; z-index:9;
+    box-shadow:0 8px 24px rgba(0,0,0,.45); pointer-events:none; max-width:92vw; text-align:center; }
+  #toast.show { transform:translate(-50%,0); }
+  #reset { width:100%; margin-top:8px; font-size:12px; min-height:40px; color:#9b8ec4; }
+  #banner { font-style:italic; }
+  .pop { animation:pop .3s; } @keyframes pop { 40% { transform:scale(1.04); } }
+  #goal { background:#241b3a; border:2px solid #ffd166; border-radius:14px;
+    padding:12px; margin-bottom:12px; }
+  #goal h2 { font-size:15px; color:#ffd166; letter-spacing:.5px; margin-bottom:5px; }
+  #goal p { font-size:12px; color:#cbbcf0; line-height:1.5; }
+  #goal .warn { color:#ff8fa3; }
+  #kit { display:flex; gap:6px; flex-wrap:wrap; margin:9px 0; }
+  .kit-chip { flex:1; min-width:92px; text-align:center; font-size:11px; line-height:1.35;
+    border:1px solid #4a3670; border-radius:10px; padding:7px 4px; color:#cbbcf0; background:#1e1733; }
+  .kit-chip.done { border-color:#7be0a3; color:#dfffe9; background:#173326; }
+  .kit-chip b { display:block; font-size:12px; }
+  #scorebar { display:flex; gap:6px; font-size:11px; color:#cbbcf0; }
+  #scorebar span { flex:1; text-align:center; background:#1e1733; border:1px solid #4a3670;
+    border-radius:999px; padding:6px 3px; }
+  #scorebar b { color:#ffd166; }
+  #end { display:none; margin-top:12px; border-radius:14px; padding:16px; text-align:center;
+    border:2px solid #7be0a3; background:#173326; }
+  #end.lost { border-color:#ff6b6b; background:#3a1720; }
+  #end.open { display:block; }
+  #end h2 { font-size:24px; color:#ffd166; letter-spacing:1px; margin-bottom:6px; }
+  #end p { font-size:13px; line-height:1.55; color:#efe6d5; }
+  #end .final-score { font-size:30px; font-weight:bold; color:#ffd166; margin:8px 0 2px; }
+  #again { width:100%; margin-top:12px; background:#ffd166; color:#241b3a;
+    border-color:#ffd166; font-weight:bold; }
+  .shake { animation: shake .3s; }
+  @keyframes shake { 25% { transform: translateX(-4px); } 75% { transform: translateX(4px); } }
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <h1>DUNGEON<br>SHOPKEEPER</h1>
+    <div class="header-actions">
+      <button id="sound-toggle" type="button" aria-pressed="true" aria-label="Mute sounds">🔊 Sound on</button>
+      <div class="purse" id="purse"><img src="sprites/coin.png" alt=""><span id="coins">120</span></div>
+    </div>
+  </header>
+  <div id="banner"></div>
+  <div id="howto"><span><b>1</b> Tap an item</span><span><b>2</b> Make an offer</span><span><b>3</b> Buy or walk</span></div>
+
+  <section id="goal" aria-label="How to win">
+    <h2>GOAL: SURVIVE THE DUNGEON</h2>
+    <p>Collect the <b>survival kit</b> before the dungeon opens after <b>Day 3</b>.
+       You have <b>120 coins</b> total. Haggle: list prices total 147 and cannot fit your purse.</p>
+    <div id="kit"></div>
+    <p id="chest-line">The Mystery Chest just sits there, unopened.</p>
+    <p class="warn">Haggle rule: every offer tap counts as a haggle, max 4 per item. Switching offers still counts. After the 4th tap, the price is firm.</p>
+    <p>Score = coins left + stash list value. Win bonus +50.</p>
+    <div id="scorebar"></div>
+  </section>
+
+  <div id="keeper">
+    <img src="sprites/shopkeeper.png" alt="The reaper shopkeeper">
+    <div style="flex:1">
+      <div id="bubble">Welcome, hero. Tap an item, make me an offer. But know this: my margin is defended. Insult me and the price turns to bone.</div>
+      <div id="patience"></div>
+      <div id="day"></div>
+    </div>
+  </div>
+
+  <div class="grid" id="grid"></div>
+
+  <div id="panel">
+    <h3 id="panel-title"></h3>
+    <p class="hint" id="panel-hint"></p>
+    <div class="offers" id="offers"></div>
+    <button id="buy"></button>
+  </div>
+
+  <section id="end" aria-live="polite">
+    <h2 id="end-title"></h2>
+    <p id="end-reason"></p>
+    <div class="final-score" id="end-score"></div>
+    <p id="end-breakdown"></p>
+    <button id="again">Play again</button>
+  </section>
+
+  <div id="stash"></div>
+  <button id="nextday">Sleep. Next day, fresh stock</button>
+  <button id="reset">Reset game (clear save)</button>
+  <div id="spec-source"></div>
+  <div id="toast" role="status"></div>
+</div>
+
+<script src="game.js"></script>
+<script>
+// Optional Thesys Gateway-generated dialogue spec (demo/generated-spec.js,
+// written by gateway/generate_haggle.py). Missing/blocked file = static
+// fallback below; the game works fully offline and from file://.
+// Preview the integration with the hand-written sample: index.html?spec=sample
+(function () {
+  var sample = /[?&]spec=sample\b/.test(location.search);
+  var s = document.createElement("script");
+  s.src = sample ? "demo/generated-spec.sample.js" : "demo/generated-spec.js";
+  s.onload = s.onerror = function () { window.__initShop(sample); };
+  document.head.appendChild(s);
+})();
+window.__initShop = function (isSample) {
+  var S = window.ShopGame;
+  var saved = null;
+  try { saved = JSON.parse(localStorage.getItem("dungeon-shopkeeper") || "null"); } catch (e) {}
+  if (!saved || saved.version !== 4) saved = null; // route rebalance: old saves restart fresh
+  var g = S.newGame(saved);
+  var selected = null;
+  var selectedOffer = null; // index of last tapped offer chip (highlight follows the tap)
+  var $ = function (id) { return document.getElementById(id); };
+
+  // Synthesized WebAudio SFX: no audio assets, works offline/file://.
+  // Autoplay-safe: the AudioContext is created/resumed only inside sfx(),
+  // and sfx() is called only from tap/click/key handlers, never on load.
+  var soundOn = true;
+  try { soundOn = localStorage.getItem("dungeon-shopkeeper-sound") !== "off"; } catch (e) {}
+  var audioCtx = null, masterGain = null;
+  function updateSoundToggle() {
+    var b = $("sound-toggle");
+    if (!b) return;
+    b.textContent = soundOn ? "🔊 Sound on" : "🔇 Muted";
+    b.setAttribute("aria-pressed", soundOn);
+    b.setAttribute("aria-label", soundOn ? "Mute sounds" : "Unmute sounds");
+    b.title = soundOn ? "Mute sounds" : "Unmute sounds";
+  }
+  function ensureAudio() {
+    if (!soundOn) return null;
+    var AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return null;
+    if (!audioCtx) {
+      audioCtx = new AC();
+      masterGain = audioCtx.createGain();
+      masterGain.gain.value = 0.55;
+      masterGain.connect(audioCtx.destination);
+    }
+    if (audioCtx.state === "suspended") {
+      var p = audioCtx.resume();
+      if (p && p.catch) p.catch(function () {});
+    }
+    return audioCtx;
+  }
+  function tone(freq, duration, type, delay, volume, endFreq) {
+    var ctx = ensureAudio();
+    if (!ctx) return;
+    var t = ctx.currentTime + (delay || 0);
+    var osc = ctx.createOscillator(), gain = ctx.createGain();
+    osc.type = type || "sine";
+    osc.frequency.setValueAtTime(freq, t);
+    if (endFreq) osc.frequency.exponentialRampToValueAtTime(Math.max(20, endFreq), t + duration);
+    gain.gain.setValueAtTime(0.0001, t);
+    gain.gain.exponentialRampToValueAtTime(volume || 0.12, t + 0.012);
+    gain.gain.exponentialRampToValueAtTime(0.0001, t + duration);
+    osc.connect(gain); gain.connect(masterGain);
+    osc.start(t); osc.stop(t + duration + 0.03);
+  }
+  function noiseBurst(duration, delay, volume, filterType, filterFreq) {
+    var ctx = ensureAudio();
+    if (!ctx) return;
+    var t = ctx.currentTime + (delay || 0);
+    var len = Math.max(1, Math.floor(ctx.sampleRate * duration));
+    var buffer = ctx.createBuffer(1, len, ctx.sampleRate);
+    var data = buffer.getChannelData(0);
+    for (var i = 0; i < len; i++) data[i] = (Math.random() * 2 - 1) * (1 - i / len);
+    var src = ctx.createBufferSource(); src.buffer = buffer;
+    var filter = ctx.createBiquadFilter();
+    filter.type = filterType || "bandpass"; filter.frequency.value = filterFreq || 2400;
+    var gain = ctx.createGain();
+    gain.gain.setValueAtTime(volume || 0.05, t);
+    gain.gain.exponentialRampToValueAtTime(0.0001, t + duration);
+    src.connect(filter); filter.connect(gain); gain.connect(masterGain);
+    src.start(t); src.stop(t + duration + 0.03);
+  }
+  // One mocking trombone "wah": sawtooth through a sweeping lowpass filter
+  // (the wah) with a little pitch droop at the end of each note.
+  function tromboneWah(freq, delay, duration, volume, endFreq) {
+    var ctx = ensureAudio();
+    if (!ctx) return;
+    var t = ctx.currentTime + (delay || 0);
+    var osc = ctx.createOscillator(), gain = ctx.createGain(), filter = ctx.createBiquadFilter();
+    osc.type = "sawtooth";
+    osc.frequency.setValueAtTime(freq, t);
+    osc.frequency.setValueAtTime(freq, t + duration * 0.55);
+    osc.frequency.exponentialRampToValueAtTime(Math.max(20, endFreq || freq * 0.94), t + duration);
+    filter.type = "lowpass"; filter.Q.value = 7;
+    filter.frequency.setValueAtTime(420, t);
+    filter.frequency.exponentialRampToValueAtTime(1500, t + duration * 0.35);
+    filter.frequency.exponentialRampToValueAtTime(380, t + duration);
+    gain.gain.setValueAtTime(0.0001, t);
+    gain.gain.exponentialRampToValueAtTime(volume || 0.11, t + 0.035);
+    gain.gain.setValueAtTime(volume || 0.11, t + Math.max(0.04, duration - 0.07));
+    gain.gain.exponentialRampToValueAtTime(0.0001, t + duration);
+    osc.connect(filter); filter.connect(gain); gain.connect(masterGain);
+    osc.start(t); osc.stop(t + duration + 0.03);
+  }
+  function sfx(name) {
+    if (!soundOn) return;
+    if (name === "tap") {
+      tone(620, 0.07, "square", 0, 0.07, 880);
+    } else if (name === "counter") {
+      tone(523.25, 0.09, "triangle", 0, 0.14);
+      tone(783.99, 0.14, "triangle", 0.07, 0.14);
+    } else if (name === "firm") {
+      tone(170, 0.28, "sawtooth", 0, 0.15, 72);
+      tone(82, 0.22, "square", 0, 0.1, 55);
+      noiseBurst(0.12, 0, 0.05, "lowpass", 520);
+    } else if (name === "buy") {
+      tone(987.77, 0.09, "triangle", 0, 0.14);
+      tone(1318.51, 0.1, "triangle", 0.06, 0.14);
+      tone(1567.98, 0.16, "triangle", 0.12, 0.13);
+      noiseBurst(0.16, 0.02, 0.025, "highpass", 5200);
+    } else if (name === "win") {
+      tone(523.25, 0.14, "triangle", 0, 0.15);
+      tone(659.25, 0.14, "triangle", 0.11, 0.15);
+      tone(783.99, 0.16, "triangle", 0.22, 0.15);
+      tone(1046.5, 0.34, "triangle", 0.34, 0.16);
+      noiseBurst(0.3, 0.34, 0.02, "highpass", 6200);
+    } else if (name === "lose") {
+      // Mocking wah-wah trombone: descending semitones, long final droop.
+      tromboneWah(233.08, 0, 0.24, 0.11);          // Bb3 wah
+      tromboneWah(220.0, 0.27, 0.24, 0.11);        // A3 wah
+      tromboneWah(207.65, 0.54, 0.24, 0.11);       // Ab3 wah
+      tromboneWah(196.0, 0.81, 0.72, 0.12, 146.83); // G3 wahhh, drooping to D3
+    }
+  }
+  updateSoundToggle();
+  $("sound-toggle").addEventListener("click", function () {
+    soundOn = !soundOn;
+    try { localStorage.setItem("dungeon-shopkeeper-sound", soundOn ? "on" : "off"); } catch (e) {}
+    updateSoundToggle();
+    if (soundOn) sfx("tap");
+    toast(soundOn ? "Sound on" : "Sound muted");
+  });
+  var SPEC = (window.GENERATED_SPEC && typeof window.GENERATED_SPEC === "object")
+    ? window.GENERATED_SPEC : null;
+  function fill(tpl, c, price) {
+    return String(tpl).replace("{item}", c ? c.name : "").replace("{price}", price);
+  }
+  if (SPEC) {
+    if (SPEC.greeting) $("bubble").textContent = SPEC.greeting;
+    if (SPEC.banner) $("banner").textContent = SPEC.banner;
+  }
+  $("spec-source").textContent = SPEC
+    ? (isSample ? "Dialogue spec: SAMPLE (hand-written preview, ?spec=sample)"
+                : "Dialogue spec: generated via Thesys OpenUI Gateway (google/gemini-3.6-flash-free)")
+    : "Dialogue spec: static fallback (no Gateway spec loaded)";
+
+  function save() {
+    try { localStorage.setItem("dungeon-shopkeeper",
+      JSON.stringify({ version: 4, coins: g.coins, stash: g.stash, day: g.day,
+                       status: g.status, endReason: g.endReason,
+                       secretBonus: g.secretBonus, chestTriggered: g.chestTriggered })); } catch (e) {}
+  }
+  function say(msg) { $("bubble").textContent = msg;
+    var b = $("bubble"); b.classList.remove("pop"); void b.offsetWidth; b.classList.add("pop"); }
+  var toastTimer = null;
+  function toast(msg) { var t = $("toast"); t.textContent = msg; t.classList.add("show");
+    clearTimeout(toastTimer); toastTimer = setTimeout(function () { t.classList.remove("show"); }, 2200); }
+  function cat(id) { return S.CATALOG.filter(function (c) { return c.id === id; })[0]; }
+  function st(id) { return g.items.filter(function (i) { return i.id === id; })[0]; }
+
+  function render() {
+    $("coins").textContent = g.coins;
+    $("purse").className = "purse" + (g.coins < 20 ? " low" : "");
+    $("patience").textContent = "Patience " + "♥".repeat(g.patience) + "♡".repeat(3 - g.patience);
+    $("day").textContent = "Day " + g.day + " of " + S.GOAL_DAYS +
+      " · hard budget: you cannot spend coins you do not have";
+    var prog = S.goalProgress(g), sc = S.score(g);
+    $("chest-line").textContent = g.chestTriggered
+      ? "The Mystery Chest opened on its own. A Slime Buddy was inside."
+      : "The Mystery Chest just sits there, unopened.";
+    $("kit").innerHTML = prog.kit.map(function (k) {
+      return '<div class="kit-chip' + (k.done ? " done" : "") + '"><b>' +
+        (k.done ? "✓ " : "○ ") + k.name + "</b>" + k.owned + " / " + k.needed + "</div>";
+    }).join("");
+    $("scorebar").innerHTML =
+      "<span>Day <b>" + g.day + "/" + S.GOAL_DAYS + "</b></span>" +
+      "<span>Coins <b>" + sc.coins + "</b></span>" +
+      "<span>Stash value <b>" + sc.stashValue + "</b></span>" +
+      "<span>Score <b>" + sc.total + "</b></span>";
+    var end = $("end");
+    if (g.status === "playing") { end.className = ""; }
+    else {
+      end.className = "open" + (g.status === "lost" ? " lost" : "");
+      $("end-title").textContent = g.status === "won" ? "YOU WIN" : "GAME OVER";
+      $("end-reason").textContent = g.endReason;
+      $("end-score").textContent = "Score " + sc.total;
+      $("end-breakdown").textContent = sc.coins + " coins left + " + sc.stashValue +
+        " stash value" + (sc.winBonus ? " + " + sc.winBonus + " win bonus" : "") +
+        (sc.secretBonus ? " + " + sc.secretBonus + " secret bonus" : "") +
+        " · Day " + g.day + " of " + S.GOAL_DAYS;
+    }
+    $("nextday").disabled = g.status !== "playing";
+    $("nextday").textContent = g.status !== "playing" ? "Run ended"
+      : g.patience <= 0 && g.day < S.GOAL_DAYS ? "Shop closed. Sleep to Day " + (g.day + 1)
+      : g.day >= S.GOAL_DAYS ? "Final night: open the dungeon"
+      : "Sleep. Next day, fresh stock";
+
+    $("grid").innerHTML = S.CATALOG.map(function (c) {
+      var s = st(c.id), out = s.stock <= 0;
+      var price = (s.price < c.list ? '<span class="was">' + c.list + '</span>' : "") + s.price + " coins";
+      return '<div class="card' + (selected === c.id ? " selected" : "") + (out ? " soldout" : "") +
+        '" data-id="' + c.id + '" tabindex="0" role="button" aria-pressed="' +
+        (selected === c.id) + '" aria-label="' + c.name + ", " + s.price + ' coins">' +
+        (out ? '<div class="soldout-tag">SOLD OUT</div>' : "") +
+        '<img src="' + c.sprite + '" alt="' + c.name + '">' +
+        "<h2>" + c.name + "</h2>" +
+        '<p class="blurb">' + c.blurb + "</p>" +
+        '<div class="price' + (s.price > g.coins && !out ? " over" : "") + '">' + price + "</div>" +
+        '<div class="stock">Stock: ' + s.stock + "</div>" +
+        (s.firm && !out ? '<div class="firm">PRICE FIRM</div>' : "") +
+        (!out && s.price < c.list ? '<div><span class="save">SAVE ' + (c.list - s.price) + "</span></div>" : "") +
+        "</div>";
+    }).join("");
+
+    Array.prototype.forEach.call(document.querySelectorAll(".card"), function (el) {
+      el.addEventListener("click", function () { select(el.getAttribute("data-id")); });
+      el.addEventListener("keydown", function (e) {
+        if (e.key === "Enter" || e.key === " ") { e.preventDefault(); select(el.getAttribute("data-id")); }
+      });
+    });
+
+    var owned = Object.keys(g.stash).filter(function (k) { return g.stash[k] > 0; });
+    $("stash").textContent = owned.length
+      ? "Your stash: " + owned.map(function (k) { return cat(k).name + " x" + g.stash[k]; }).join(" · ")
+      : "Your stash is empty. The dungeon awaits, unprepared.";
+    renderPanel();
+    save();
+  }
+
+  function renderPanel() {
+    var panel = $("panel");
+    if (!selected) { panel.className = ""; return; }
+    var c = cat(selected), s = st(selected);
+    panel.className = "open";
+    $("panel-title").textContent = c.name + " — " + s.price + " coins";
+    $("panel-hint").textContent = g.status !== "playing" ? "This run has ended. Play again to retry the kit."
+      : g.patience <= 0 ? "No patience left. The shop is closed until tomorrow."
+      : s.stock <= 0 ? "Sold out. Come back tomorrow."
+      : s.firm ? "The price is firm. Haggling is over for this one."
+      : "Tap an offer. Fair offers get a counter. Greedy ones end the haggle, and my patience with it.";
+    var offers = S.OFFER_RATIOS.map(function (r) { return Math.max(1, Math.round(s.price * r)); });
+    $("offers").innerHTML = offers.map(function (o, i) {
+      return '<button class="offer' + (i === 0 ? " risky" : "") +
+        (selectedOffer === i ? " selected" : "") + '" data-offer="' + o +
+        '" data-offer-index="' + i + '" aria-pressed="' + (selectedOffer === i) + '"' +
+        (s.stock <= 0 || s.firm || g.status !== "playing" || g.patience <= 0 ? " disabled" : "") + ">Offer " + o +
+        "<small>" + S.OFFER_LABELS[i] + (i === 0 ? " · risky" : "") + "</small></button>";
+    }).join("");
+    if (!s.firm && s.stock > 0 && g.status === "playing" && g.patience > 0)
+      $("panel-hint").textContent += " Every offer tap counts as a haggle (max 4 per item; switching offers still counts), then the price is firm. Haggles used: " + s.haggles + "/" + (S.MAX_HAGGLES + 1) + ".";
+    Array.prototype.forEach.call(document.querySelectorAll(".offer"), function (el) {
+      el.addEventListener("click", function () {
+        selectedOffer = parseInt(el.getAttribute("data-offer-index"), 10);
+        Array.prototype.forEach.call(document.querySelectorAll(".offer"), function (b) {
+          var on = parseInt(b.getAttribute("data-offer-index"), 10) === selectedOffer;
+          b.classList.toggle("selected", on);
+          b.setAttribute("aria-pressed", on);
+        });
+        var r = S.haggle(g, selected, parseInt(el.getAttribute("data-offer"), 10));
+        var line = SPEC && { greedy: SPEC.greedyLine, counter: SPEC.counterLine,
+                             accept: SPEC.acceptLine, soldout: SPEC.soldOutLine }[r.verdict];
+        say(line ? fill(line, cat(selected), r.price) : r.message);
+        if (r.verdict === "counter" || r.verdict === "accept") sfx("counter");
+        else sfx("firm"); // greedy / refuse / firm / soldout / closed / ended
+        if (r.verdict === "greedy") { $("keeper").classList.remove("shake"); void $("keeper").offsetWidth; $("keeper").classList.add("shake"); }
+        render();
+      });
+    });
+    var buy = $("buy");
+    buy.textContent = g.status !== "playing" ? "Run ended"
+      : g.patience <= 0 ? "Shop closed until tomorrow"
+      : s.stock <= 0 ? "Sold out"
+      : s.price > g.coins ? "Not enough coins (" + s.price + " > " + g.coins + ")"
+      : "Buy for " + s.price + " coins";
+    buy.disabled = g.status !== "playing" || g.patience <= 0 || s.stock <= 0 || s.price > g.coins;
+  }
+
+  function select(id) {
+    sfx("tap");
+    if (selected !== id) selectedOffer = null;
+    selected = id;
+    var c = cat(id), s = st(id);
+    say(s.stock <= 0 ? (SPEC && SPEC.soldOutLine ? fill(SPEC.soldOutLine, c, s.price)
+                        : "The " + c.name + "? Gone. Heroes before you were quicker.")
+        : (SPEC && SPEC.itemPitch ? fill(SPEC.itemPitch, c, s.price)
+           : "The " + c.name + ". " + s.price + " coins. Make an offer, if you dare."));
+    render();
+    $("panel").scrollIntoView({ behavior: "smooth", block: "nearest" });
+  }
+
+  $("buy").addEventListener("click", function () {
+    if (!selected) return;
+    var r = S.buy(g, selected);
+    if (g.status === "won") sfx("win");
+    else if (g.status === "lost") sfx("lose");
+    else if (r.ok) sfx("buy");
+    else sfx("firm");
+    say(r.triggered ? r.message + (g.status === "won" ? " Kit complete. You are ready, hero." : "")
+        : g.status === "won" ? "Kit complete. The dungeon may open. You are ready, hero."
+        : g.status === "lost" ? g.endReason
+        : r.ok && SPEC && SPEC.acceptLine ? SPEC.acceptLine : r.message);
+    if (r.triggered) toast("Chest opened! Slime Buddy hops out · secret bonus +25");
+    else if (r.ok) toast("Bought " + cat(selected).name + " for " + r.price + " coins · " + r.coinsLeft + " left");
+    if (g.status !== "playing") setTimeout(function () {
+      $("end").scrollIntoView({ behavior: "smooth", block: "center" }); }, 60);
+    render();
+  });
+  $("nextday").addEventListener("click", function () {
+    S.nextDay(g);
+    if (g.status === "lost") sfx("lose"); else sfx("tap");
+    selected = null; selectedOffer = null;
+    say(g.status === "lost" ? g.endReason
+        : "Day " + g.day + " of " + S.GOAL_DAYS + ". Fresh stock, same defended margins. Finish the kit.");
+    render();
+    if (g.status !== "playing") setTimeout(function () {
+      $("end").scrollIntoView({ behavior: "smooth", block: "center" }); }, 60);
+  });
+
+  function freshRun() {
+    sfx("tap");
+    try { localStorage.removeItem("dungeon-shopkeeper"); } catch (e) {}
+    g = S.newGame(); selected = null; selectedOffer = null;
+    say("New run. Collect Sword, Potion and Slime Buddy within 3 days. 120 coins. Haggle, hero.");
+    toast("New game · Day 1 of 3 · 120 coins");
+    render();
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+  $("again").addEventListener("click", freshRun);
+  var resetArmed = false;
+  $("reset").addEventListener("click", function () {
+    if (!resetArmed) { sfx("tap"); resetArmed = true; this.textContent = "Tap again to confirm reset"; return; }
+    resetArmed = false; this.textContent = "Reset game (clear save)";
+    freshRun();
+  });
+
+  render();
+};
+</script>
+</body>
+</html>
