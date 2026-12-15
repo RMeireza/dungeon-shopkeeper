@@ -53,3 +53,30 @@ button:disabled { cursor: not-allowed; opacity: .45; }
   .fallback-offers { grid-template-columns: 1fr; }
   .status-pill { margin-left: 0; }
 }
+
+/* Planar Appraiser (Monid) */
+.appraiser { margin-top: 18px; border-top: 1px solid rgba(255,255,255,.14); padding-top: 16px; display: grid; gap: 12px; }
+.appraiser h3 { margin: 0; }
+.appraisal-categories { display: flex; flex-wrap: wrap; gap: 8px; }
+.appraisal-categories button { border: 1px solid rgba(255,255,255,.2); background: rgba(255,255,255,.07); color: inherit; border-radius: 999px; padding: 9px 13px; min-height: 44px; }
+.appraisal-categories button.selected { outline: 2px solid #b9f27d; background: rgba(185,242,125,.14); }
+.appraise-button { width: 100%; border: 0; border-radius: 16px; padding: 15px; min-height: 52px; background: #3d2b63; color: #f4ead5; font-weight: 800; border: 1px solid rgba(185,242,125,.45); }
+.appraisal-actions { display: grid; gap: 8px; }
+.appraisal-actions > button:last-child { border: 1px solid rgba(255,255,255,.2); background: transparent; color: inherit; border-radius: 999px; padding: 10px 16px; min-height: 44px; }
+.appraisal-card { border-radius: 18px; padding: 16px; background: linear-gradient(145deg, rgba(124,77,255,.22), rgba(255,255,255,.04)); border: 1px solid rgba(185,242,125,.35); display: grid; gap: 10px; }
+.appraisal-card h3, .appraisal-card p { margin: 0; }
+.appraisal-card.receipt-card.verified { border-color: rgba(185,242,125,.7); }
+.appraisal-card.receipt-card.fallback { border-color: rgba(240,198,166,.7); background: linear-gradient(145deg, rgba(92,53,36,.45), rgba(255,255,255,.04)); }
+.appraisal-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.monid-chip, .cost-pill { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; background: rgba(0,0,0,.32); border: 1px solid rgba(255,255,255,.16); border-radius: 999px; padding: 6px 11px; font-size: .86rem; overflow-wrap: anywhere; }
+.monid-chip code { font-size: .8rem; color: #b9f27d; overflow-wrap: anywhere; }
+.monid-dot { width: 9px; height: 9px; border-radius: 50%; background: #b9f27d; flex: none; }
+.monid-chip.fallback .monid-dot { background: #f0c6a6; }
+.monid-chip.quote .monid-dot { background: #a8d8f0; }
+.appraisal-note { color: #d8c9a8; margin: 0; }
+.scrying-orb { display: inline-block; animation: scry-pulse 1.1s ease-in-out infinite; }
+@keyframes scry-pulse { 0%,100% { transform: scale(1); opacity: .75; } 50% { transform: scale(1.25); opacity: 1; } }
+@media (max-width: 720px) {
+  .appraisal-categories button { flex: 1 1 42%; }
+  .live-shell { padding: 16px; }
+}

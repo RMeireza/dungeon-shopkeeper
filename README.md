@@ -1,5 +1,7 @@
 # Dungeon Shopkeeper — OpenUI Buildathon (Application track)
 
+Live: https://dungeon-shopkeeper.vercel.app (badge must read “Live OpenUI Lang”).
+
 A tap-and-click haggling game with a defended economy: the reaper shopkeeper
 protects his margin, refuses greedy offers, sells out, and your 120-coin purse
 is a hard budget. Negotiation, not dungeons, is the pitch.
@@ -75,6 +77,62 @@ serverless endpoint. Vercel is preconfigured in `vercel.json`:
 
 Do not put the key in browser code, a `VITE_` variable, GitHub, or chat.
 
+## Planar Appraiser — Best Use of Monid (built locally Dec 15 night)
+
+During haggling the player can appraise the selected relic before offering.
+Monid is load-bearing, not flavor: a verified external signal shifts the
+item's price by a deterministic, hard-clamped ±15% (never below the margin
+floor, never above 115% of list), so appraising changes the optimal offer
+and the purse outcome. Removing Monid removes that decision.
+
+Quote → Settle, two phases (`api/appraise.js`, rules in
+`live/src/appraisal.js`):
+
+1. **Quote ($0, instant).** Served from allowlist metadata cached from the
+   Dec 15 spike (`MONID-SPIKE-2026-12-15.md`): provider, endpoint, inspected
+   PER_CALL price. The quote card shows provider/endpoint, estimated USD
+   cost, hard cap, and the scrying fee in coins before the player commits.
+   Declining costs nothing. Quotes are HMAC-signed, single-use, 60-second.
+2. **Settle (only phase that can spend).** Server re-inspects the endpoint
+   live via Monid and refuses to run unless it is PER_CALL and the inspected
+   price is ≤ $0.01. Run input is built server-side from the allowlist
+   template with the nested `pathParams`/`queryParams`/`body` shape proven
+   in the spike; the browser never supplies provider, endpoint, input,
+   signal, or modifier. Async HTTP 202 runs are polled inside a bounded
+   deadline with a visible scrying state (spike runs took ~4–7s).
+3. **Receipt.** OpenUI Lang `AppraisalReceiptCard` (plus
+   `MonidProvenanceChip`, `CostPill`, `ScryingQuoteCard`, `ScryingState`,
+   registered in `live/src/openui-library.jsx`) shows the verified signal
+   summary, provider/endpoint, latency, actual cost when Monid reports it
+   (otherwise honestly "cost pending", never an invented $0), the modifier
+   applied, and fee state. Components read every number from authoritative
+   server/game state; Lang text carries only labels and reaction, so numeric
+   tampering is impossible by design.
+4. **Fallback.** Provider error, timeout, empty/unusable output, cap block,
+   expired/replayed quote, or missing key settles as labeled FALLBACK
+   (Planar Static): no modifier, scrying fee refunded in game, haggle
+   continues. A client timeout is never claimed to prevent Monid billing
+   (the spike showed a timed-out run still billed; stop returned 409).
+
+Allowlist v1 (spike-proven, PER_CALL only): DefiLlama crypto
+`/coins/prices/current/{coins}` $0.0003, Keenable search `/v1/search`
+$0.004, Finviz news sentiment `/get_stock_news_sentiment` $0.01. IQAir
+weather `/get_city_air_quality` $0.01 is present but **disabled** in v1:
+the spike proved the endpoint and its `city`/`state`/`country` slug fields
+but did not record the exact slug values, and we do not guess provider
+inputs. Ecommerce was dropped after the spike (provider failure + a
+25s billed timeout). One appraisal per item per day; fee mapping is
+deterministic (crypto 1 coin, search 2, news 5).
+
+Env: add `MONID_API_KEY` in Vercel Project Settings → Environment Variables
+(Production), value from the password manager — never in chat, GitHub, or a
+`VITE_` variable. Without it, settle returns honest FALLBACK. Local proof
+without spending: open the built app with `?mockAppraisal=1` — clearly
+labeled MOCK fixture quote/receipt, not live Monid data. Tests:
+`live/test/appraisal.test.js` (mocked fetch: cap rejection, allowlist-only
+routing, ±15% clamp, fallback refund, empty/error output, async polling,
+single-use/expiry, key never in responses).
+
 ## Run
 Live version: `npm install`, set `THESYS_API_KEY` in the server environment,
 then deploy or run behind a server that provides `/api/haggle`. Static legacy
@@ -115,8 +173,10 @@ version: open `index.html` in any browser (no build step). Tests: `npm test`
   (YOU WIN, score 224), `demo/screenshot-polished.png`, `demo/screenshot-greedy.png`,
   `demo/screenshot-counter.png` (headless Chromium, file://).
 
-## Left before the Dec 18 internal package
-1. Phone playtest, record ~60s demo (script in DEMO-PACK.md).
-2. Decide repo/demo hosting if the entry form asks for a link.
-3. Azeriem: X post tagging @openuidev, submit before Dec 21 14:59 WIB
-   (guard Dec 21 11:59 WIB). Nothing published/submitted by Atlas.
+## Status (updated Dec 15 hole-fill audit)
+Submitted Dec 14 (Application track, X post done, demo video uploaded);
+organizer-required live OpenUI Lang haggle fix saved Dec 15 and live at
+https://dungeon-shopkeeper.vercel.app. Entries close Dec 21 14:59 WIB
+(organizer fix deadline Dec 20). Remaining azeriem tap: update the
+burnthechat submission with the Vercel live URL (and confirm X verification
+badge + repo link github.com/RMeireza/dungeon-shopkeeper on the entry).

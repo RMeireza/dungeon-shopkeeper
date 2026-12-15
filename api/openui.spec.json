@@ -2,7 +2,7 @@
   "root": "HagglePanel",
   "components": {
     "HagglePanel": {
-      "signature": "HagglePanel(title: string, mood?: \"welcoming\" | \"dry\" | \"pleased\" | \"insulted\" | \"firm\" | \"closed\", children: (KeeperLine | PriceBoard | LowballButton | FairOfferButton | NearAskButton | BuyButton)[])",
+      "signature": "HagglePanel(title: string, mood?: \"welcoming\" | \"dry\" | \"pleased\" | \"insulted\" | \"firm\" | \"closed\", children: (KeeperLine | PriceBoard | LowballButton | FairOfferButton | NearAskButton | BuyButton | MonidProvenanceChip | CostPill | ScryingQuoteCard | ScryingState | AppraisalReceiptCard)[])",
       "description": "Root live haggle screen. Arrange one KeeperLine, one PriceBoard, the available offer buttons, and BuyButton when buying is available."
     },
     "KeeperLine": {
@@ -28,6 +28,26 @@
     "BuyButton": {
       "signature": "BuyButton(label: string, action: ActionExpression)",
       "description": "Buy at the authoritative current price. Must use @BuyItem()."
+    },
+    "MonidProvenanceChip": {
+      "signature": "MonidProvenanceChip(label?: string)",
+      "description": "Provenance chip for a Planar Appraiser quote or receipt: provider, endpoint, live/fallback badge. Values come from authoritative appraisal state, never model props."
+    },
+    "CostPill": {
+      "signature": "CostPill(label?: string)",
+      "description": "Cost pill for appraisal: quoted/actual USD micro-cost and gold scrying fee, refunded state. Numbers come from authoritative appraisal state."
+    },
+    "ScryingQuoteCard": {
+      "signature": "ScryingQuoteCard(title?: string, reaction?: string, children?: (MonidProvenanceChip | CostPill)[])",
+      "description": "Phase 1 Planar Appraiser quote card. Shows provider, endpoint, estimated USD cost and scrying fee from authoritative quote state before the player confirms. Model supplies only the heading/reaction text."
+    },
+    "ScryingState": {
+      "signature": "ScryingState(label?: string)",
+      "description": "Async scrying-in-progress state while a Monid run settles (observed 4-7 seconds). Provider and quoted cost come from authoritative state."
+    },
+    "AppraisalReceiptCard": {
+      "signature": "AppraisalReceiptCard(title?: string, reaction?: string, children?: (MonidProvenanceChip | CostPill)[])",
+      "description": "Phase 2 settled appraisal receipt: verified signal or honest fallback, provider, actual/reported cost or cost pending, latency, modifier applied, fee refund state. All numbers from authoritative receipt state; model supplies only heading/reaction."
     }
   },
   "actions": {
@@ -64,6 +84,21 @@
       },
       "BuyButton": {
         "$ref": "#/$defs/BuyButton"
+      },
+      "MonidProvenanceChip": {
+        "$ref": "#/$defs/MonidProvenanceChip"
+      },
+      "CostPill": {
+        "$ref": "#/$defs/CostPill"
+      },
+      "ScryingQuoteCard": {
+        "$ref": "#/$defs/ScryingQuoteCard"
+      },
+      "ScryingState": {
+        "$ref": "#/$defs/ScryingState"
+      },
+      "AppraisalReceiptCard": {
+        "$ref": "#/$defs/AppraisalReceiptCard"
       }
     },
     "required": [
@@ -73,7 +108,12 @@
       "LowballButton",
       "FairOfferButton",
       "NearAskButton",
-      "BuyButton"
+      "BuyButton",
+      "MonidProvenanceChip",
+      "CostPill",
+      "ScryingQuoteCard",
+      "ScryingState",
+      "AppraisalReceiptCard"
     ],
     "additionalProperties": false,
     "$defs": {
@@ -117,6 +157,21 @@
                 },
                 {
                   "$ref": "#/$defs/BuyButton"
+                },
+                {
+                  "$ref": "#/$defs/MonidProvenanceChip"
+                },
+                {
+                  "$ref": "#/$defs/CostPill"
+                },
+                {
+                  "$ref": "#/$defs/ScryingQuoteCard"
+                },
+                {
+                  "$ref": "#/$defs/ScryingState"
+                },
+                {
+                  "$ref": "#/$defs/AppraisalReceiptCard"
                 }
               ]
             }
@@ -299,6 +354,123 @@
         ],
         "additionalProperties": false,
         "description": "Buy at the authoritative current price. Must use @BuyItem()."
+      },
+      "MonidProvenanceChip": {
+        "type": "object",
+        "properties": {
+          "label": {
+            "default": "via Monid",
+            "type": "string",
+            "maxLength": 42
+          }
+        },
+        "required": [
+          "label"
+        ],
+        "additionalProperties": false,
+        "description": "Provenance chip for a Planar Appraiser quote or receipt: provider, endpoint, live/fallback badge. Values come from authoritative appraisal state, never model props."
+      },
+      "CostPill": {
+        "type": "object",
+        "properties": {
+          "label": {
+            "default": "Scrying fee",
+            "type": "string",
+            "maxLength": 42
+          }
+        },
+        "required": [
+          "label"
+        ],
+        "additionalProperties": false,
+        "description": "Cost pill for appraisal: quoted/actual USD micro-cost and gold scrying fee, refunded state. Numbers come from authoritative appraisal state."
+      },
+      "ScryingQuoteCard": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "default": "Planar Appraiser",
+            "type": "string",
+            "maxLength": 60
+          },
+          "reaction": {
+            "default": "",
+            "type": "string",
+            "maxLength": 160
+          },
+          "children": {
+            "default": [],
+            "type": "array",
+            "items": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/MonidProvenanceChip"
+                },
+                {
+                  "$ref": "#/$defs/CostPill"
+                }
+              ]
+            }
+          }
+        },
+        "required": [
+          "title",
+          "reaction",
+          "children"
+        ],
+        "additionalProperties": false,
+        "description": "Phase 1 Planar Appraiser quote card. Shows provider, endpoint, estimated USD cost and scrying fee from authoritative quote state before the player confirms. Model supplies only the heading/reaction text."
+      },
+      "ScryingState": {
+        "type": "object",
+        "properties": {
+          "label": {
+            "default": "Scrying the planes…",
+            "type": "string",
+            "maxLength": 60
+          }
+        },
+        "required": [
+          "label"
+        ],
+        "additionalProperties": false,
+        "description": "Async scrying-in-progress state while a Monid run settles (observed 4-7 seconds). Provider and quoted cost come from authoritative state."
+      },
+      "AppraisalReceiptCard": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "default": "Appraisal receipt",
+            "type": "string",
+            "maxLength": 60
+          },
+          "reaction": {
+            "default": "",
+            "type": "string",
+            "maxLength": 160
+          },
+          "children": {
+            "default": [],
+            "type": "array",
+            "items": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/MonidProvenanceChip"
+                },
+                {
+                  "$ref": "#/$defs/CostPill"
+                }
+              ]
+            }
+          }
+        },
+        "required": [
+          "title",
+          "reaction",
+          "children"
+        ],
+        "additionalProperties": false,
+        "description": "Phase 2 settled appraisal receipt: verified signal or honest fallback, provider, actual/reported cost or cost pending, latency, modifier applied, fee refund state. All numbers from authoritative receipt state; model supplies only heading/reaction."
       }
     },
     "actions": {

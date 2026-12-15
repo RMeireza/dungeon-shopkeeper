@@ -1,8 +1,13 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Renderer } from "@openuidev/react-lang";
 import "../../game.js";
-import { HaggleSnapshotContext, haggleLibrary } from "./openui-library.jsx";
+import { AppraisalContext, HaggleSnapshotContext, haggleLibrary } from "./openui-library.jsx";
 import { langHasRequiredComponents, sanitizeSnapshot, validateHaggleAction } from "./haggle-state.js";
+import { APPRAISAL_CATEGORIES, applyShiftToPrice } from "./appraisal.js";
+
+// Local proof/demo fixture only, enabled explicitly with ?mockAppraisal=1 and
+// labeled MOCK in the UI. Never presented as live Monid data.
+const MOCK_APPRAISAL = new URLSearchParams(window.location.search).has("mockAppraisal");
 
 const S = window.ShopGame;
 
@@ -44,6 +49,13 @@ export default function App() {
   const [liveError, setLiveError] = useState("");
   const [parseErrors, setParseErrors] = useState([]);
   const abortRef = useRef(null);
+  // Planar Appraiser state machine: idle -> quote -> scrying -> settled.
+  const [appraisalPhase, setAppraisalPhase] = useState("idle");
+  const [appraisalCategory, setAppraisalCategory] = useState("crypto");
+  const [appraisalQuote, setAppraisalQuote] = useState(null);
+  const [appraisalReceipt, setAppraisalReceipt] = useState(null);
+  const [appraisalError, setAppraisalError] = useState("");
+  const [appraisedKeys, setAppraisedKeys] = useState([]); // `${day}:${itemId}`, once per item per day
 
   const snapshot = useMemo(
     () => snapshotFor(game, selectedId, turn, verdict, message),
@@ -127,6 +139,127 @@ export default function App() {
   const fallbackAction = (type, index) =>
     handleAction({ type, params: { index, turnId: snapshot.turnId } });
 
+  const appraisalKey = `${game.day}:${selectedId}`;
+  const appraisalUsed = appraisedKeys.includes(appraisalKey);
+  const canAppraise =
+    game.status === "playing" && snapshot.stock > 0 && game.patience > 0 && !snapshot.firm && !appraisalUsed;
+
+  const requestQuote = useCallback(async () => {
+    setAppraisalError("");
+    setAppraisalReceipt(null);
+    try {
+      let data;
+      if (MOCK_APPRAISAL) {
+        const c = APPRAISAL_CATEGORIES[appraisalCategory];
+        data = {
+          quoteToken: "mock",
+          quote: {
+            category: c.id, label: c.label, rumor: c.rumor, provider: c.provider, endpoint: c.endpoint,
+            quotedCostUsd: c.quotedCostUsd, priceCapUsd: 0.01,
+            scryingFeeCoins: appraisalCategory === "news" ? 5 : appraisalCategory === "search" ? 2 : 1,
+            maxShiftPct: 15, enabled: c.enabled, disabledReason: c.disabledReason ?? null,
+          },
+        };
+      } else {
+        const response = await fetch("/api/appraise", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ phase: "quote", category: appraisalCategory, itemId: selectedId, turnId: snapshot.turnId }),
+        });
+        data = await response.json();
+        if (!response.ok) throw new Error(data.error || `Quote failed (${response.status})`);
+      }
+      setAppraisalQuote({ ...data.quote, quoteToken: data.quoteToken, itemId: selectedId });
+      setAppraisalPhase("quote");
+    } catch (error) {
+      setAppraisalError(error instanceof Error ? error.message : "Quote failed");
+      setAppraisalPhase("idle");
+    }
+  }, [appraisalCategory, selectedId, snapshot.turnId]);
+
+  const settleAppraisal = useCallback(async () => {
+    if (!appraisalQuote) return;
+    setAppraisalPhase("scrying");
+    setAppraisalError("");
+    const started = Date.now();
+    try {
+      let receipt;
+      if (MOCK_APPRAISAL) {
+        await new Promise((resolve) => setTimeout(resolve, 1800));
+        receipt = appraisalQuote.enabled
+          ? {
+              status: "VERIFIED", category: appraisalQuote.category, itemId: selectedId,
+              provider: appraisalQuote.provider, endpoint: appraisalQuote.endpoint,
+              quotedCostUsd: appraisalQuote.quotedCostUsd, actualCostUsd: appraisalQuote.quotedCostUsd,
+              costNote: "MOCK fixture receipt, not live Monid data", latencyMs: Date.now() - started,
+              scryingFeeCoins: appraisalQuote.scryingFeeCoins, feeRefunded: false,
+              signal: -0.83, shift: -0.1,
+              summary: "MOCK: Ethereum $2,375 vs planar reference $3,000",
+            }
+          : {
+              status: "FALLBACK", fallbackReason: "category-disabled", category: appraisalQuote.category,
+              provider: appraisalQuote.provider, endpoint: appraisalQuote.endpoint,
+              quotedCostUsd: appraisalQuote.quotedCostUsd, actualCostUsd: null,
+              costNote: "MOCK fixture receipt, not live Monid data", latencyMs: Date.now() - started,
+              scryingFeeCoins: appraisalQuote.scryingFeeCoins, feeRefunded: true, signal: 0, shift: 0,
+              summary: "Planar static. The scrying fee is refunded and the price is unchanged.",
+            };
+      } else {
+        const response = await fetch("/api/appraise", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ phase: "settle", quoteToken: appraisalQuote.quoteToken }),
+        });
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.error || `Settle failed (${response.status})`);
+        receipt = data.receipt;
+      }
+      setAppraisalReceipt(receipt);
+      setAppraisalPhase("settled");
+      if (receipt.status === "VERIFIED") {
+        // Deterministic settlement: fee leaves the purse and the bounded
+        // shift moves the price here, in game code. Fallback changes
+        // nothing (fee refunded = never net-deducted).
+        const catalogItem = S.CATALOG.find((c) => c.id === selectedId);
+        const nextGame = { ...game, items: game.items.map((i) => ({ ...i })), stash: { ...game.stash } };
+        const state = nextGame.items.find((i) => i.id === selectedId);
+        const oldPrice = state.price;
+        state.price = applyShiftToPrice({
+          currentPrice: state.price, listPrice: catalogItem.list,
+          floorPrice: S.floorPrice(catalogItem), shift: receipt.shift,
+        });
+        nextGame.coins = Math.max(0, nextGame.coins - receipt.scryingFeeCoins);
+        setAppraisedKeys((keys) => [...keys, appraisalKey]);
+        advance(nextGame, "appraised",
+          `The planes have spoken: ${catalogItem.name} ${oldPrice} → ${state.price} coins. Now haggle, hero.`);
+      }
+    } catch (error) {
+      setAppraisalError(error instanceof Error ? error.message : "Appraisal failed safely; fee refunded, price unchanged.");
+      setAppraisalPhase("idle");
+    }
+  }, [advance, appraisalKey, appraisalQuote, game, selectedId]);
+
+  // Appraisal cards render through the same OpenUI Lang Renderer as the
+  // haggle screen. The Lang template below carries only labels/reaction;
+  // every number is read by the components from AppraisalContext (server
+  // quote/receipt), so model-style text can never tamper with cost/modifier.
+  const appraisalContext =
+    appraisalPhase === "quote" && appraisalQuote
+      ? { phase: "QUOTE", ...appraisalQuote }
+      : appraisalPhase === "scrying" && appraisalQuote
+        ? { phase: "SCRYING", ...appraisalQuote }
+        : appraisalPhase === "settled" && appraisalReceipt
+          ? { phase: "SETTLED", ...appraisalReceipt }
+          : null;
+  const appraisalLang =
+    appraisalPhase === "quote"
+      ? 'root = HagglePanel("Planar Appraiser", "dry", [card])\ncard = ScryingQuoteCard("Scrying quote", "Pay the fee, or haggle blind. Your funeral either way.", [chip, cost])\nchip = MonidProvenanceChip("via Monid")\ncost = CostPill("Scrying fee")'
+      : appraisalPhase === "scrying"
+        ? 'root = HagglePanel("Planar Appraiser", "dry", [card])\ncard = ScryingState("Scrying the planes…")'
+        : appraisalPhase === "settled"
+          ? 'root = HagglePanel("Planar Appraiser", "dry", [card])\ncard = AppraisalReceiptCard("Appraisal receipt", "The planes do not haggle. I, unfortunately, do.", [chip, cost])\nchip = MonidProvenanceChip("via Monid")\ncost = CostPill("Scrying fee")'
+          : "";
+
   return (
     <main className="app">
       <header className="hero">
@@ -170,6 +303,7 @@ export default function App() {
               className={`item-card ${selectedId === item.id ? "selected" : ""}`}
               onClick={() => {
                 setSelectedId(item.id);
+                setAppraisalPhase("idle"); setAppraisalQuote(null); setAppraisalReceipt(null);
                 setVerdict("open");
                 setMessage(item.blurb);
                 setTurn((t) => t + 1);
@@ -222,6 +356,52 @@ export default function App() {
           </HaggleSnapshotContext.Provider>
         )}
 
+        <section className="appraiser" aria-label="Planar Appraiser">
+          <div className="live-heading">
+            <h3>🔮 Planar Appraiser{MOCK_APPRAISAL ? " (MOCK)" : ""}</h3>
+            <span className="live-badge">via Monid · cap $0.01</span>
+          </div>
+          <p className="appraisal-note">
+            Pay a scrying fee to verify a live planar signal before haggling. The price shifts at most
+            ±15% by deterministic rules; fallback refunds the fee. Once per item per day.
+          </p>
+          <div className="appraisal-categories" role="group" aria-label="Appraisal category">
+            {Object.values(APPRAISAL_CATEGORIES).map((c) => (
+              <button
+                key={c.id}
+                type="button"
+                className={appraisalCategory === c.id ? "selected" : ""}
+                disabled={!c.enabled || appraisalPhase === "scrying"}
+                title={c.enabled ? c.rumor : c.disabledReason}
+                onClick={() => setAppraisalCategory(c.id)}
+              >
+                {c.label}{c.enabled ? "" : " (soon)"}
+              </button>
+            ))}
+          </div>
+          {appraisalPhase === "idle" || appraisalPhase === "settled" ? (
+            <button type="button" className="appraise-button" disabled={!canAppraise} onClick={requestQuote}>
+              {appraisalUsed ? "Already appraised today" : `Appraise ${snapshot.itemName} — get scrying quote (free)`}
+            </button>
+          ) : null}
+          {appraisalContext ? (
+            <AppraisalContext.Provider value={appraisalContext}>
+              <Renderer library={haggleLibrary} response={appraisalLang} isStreaming={false} onAction={() => {}} onError={() => {}} />
+            </AppraisalContext.Provider>
+          ) : null}
+          {appraisalPhase === "quote" && appraisalQuote ? (
+            <div className="appraisal-actions">
+              <button type="button" className="appraise-button" disabled={!appraisalQuote.enabled || game.coins < appraisalQuote.scryingFeeCoins} onClick={settleAppraisal}>
+                Confirm — pay {appraisalQuote.scryingFeeCoins} coins &amp; scry
+              </button>
+              <button type="button" onClick={() => { setAppraisalPhase("idle"); setAppraisalQuote(null); }}>
+                Decline (free)
+              </button>
+            </div>
+          ) : null}
+          {appraisalError ? <p className="error-note">{appraisalError}</p> : null}
+        </section>
+
         <details className="lang-proof">
           <summary>OpenUI Lang received for this turn</summary>
           <pre>{lang || "(waiting for model stream)"}</pre>
@@ -244,6 +424,7 @@ export default function App() {
           type="button"
           onClick={() => {
             setGame(S.newGame());
+            setAppraisedKeys([]); setAppraisalPhase("idle"); setAppraisalQuote(null); setAppraisalReceipt(null);
             setSelectedId("sword");
             setVerdict("open");
             setMessage("Choose an item, then make me an offer, hero.");

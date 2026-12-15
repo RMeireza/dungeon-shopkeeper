@@ -29,6 +29,7 @@ export function buildGatewayRequest(rawSnapshot, model = DEFAULT_MODEL) {
         "When buying is available, include BuyButton with @BuyItem() exactly once. Otherwise omit BuyButton.",
         "Never put a price, stock count, patience count, coin balance, or offer amount in model-written text. Button labels must contain no digits. Components display authoritative numbers.",
         "Reflect the deterministic verdict and message; do not change the outcome or promise a discount.",
+        "Never include MonidProvenanceChip, CostPill, ScryingQuoteCard, ScryingState, or AppraisalReceiptCard in the haggle screen; Planar Appraiser cards are rendered separately from authoritative server receipts.",
       ],
       examples: [EXAMPLE],
     },
