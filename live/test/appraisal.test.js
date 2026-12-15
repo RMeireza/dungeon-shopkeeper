@@ -20,7 +20,8 @@ function mockMonid({ inspectPrice = 0.0003, inspectModel = "PER_CALL", runStatus
     const body = options.body ? JSON.parse(options.body) : undefined;
     calls.push({ url, method: options.method, body, auth: options.headers?.authorization });
     if (url.endsWith("/v1/inspect")) {
-      return jsonResponse(200, { price: { amount: inspectPrice, model: inspectModel } });
+      // Real live inspect shape (verified 2026-12-16).
+      return jsonResponse(200, { price: { type: inspectModel, amount: { value: inspectPrice, currency: "USD" } } });
     }
     if (url.endsWith("/v1/run")) return jsonResponse(runStatus, runData);
     if (url.includes("/v1/runs/")) return jsonResponse(200, pollData);
@@ -53,7 +54,7 @@ test("quote is instant from cache, spends $0, and shows fee/provider/cost", () =
 });
 
 test("allowlist-only routing: unknown category/item rejected, browser cannot pick provider", async () => {
-  const { calls, fetchImpl } = mockMonid({ runData: { output: ethOutput(3300), billing: { reportedCost: 300 } } });
+  const { calls, fetchImpl } = mockMonid({ runData: { output: ethOutput(3300), billing: { reportedCost: { currency: "USD", value: 300, unit: "MICRO_DOLLAR" } } } });
   const appraiser = createAppraiser({ apiKey: KEY, fetchImpl });
   assert.equal(appraiser.quote({ category: "ecommerce", itemId: "sword" }).status, 400);
   assert.equal(appraiser.quote({ category: "crypto", itemId: "dragon" }).status, 400);
@@ -87,7 +88,7 @@ test("non-PER_CALL inspected pricing is rejected before run", async () => {
 });
 
 test("verified settle: receipt shows provider, reported cost, bounded shift", async () => {
-  const { fetchImpl } = mockMonid({ runData: { output: ethOutput(3750), billing: { reportedCost: 300 } } });
+  const { fetchImpl } = mockMonid({ runData: { output: ethOutput(3750), billing: { reportedCost: { currency: "USD", value: 300, unit: "MICRO_DOLLAR" } } } });
   const appraiser = createAppraiser({ apiKey: KEY, fetchImpl });
   const { settled } = await quoteAndSettle(appraiser);
   const r = settled.body.receipt;
@@ -122,7 +123,7 @@ test("delete-it: a settled appraisal changes the haggle purse outcome", () => {
 });
 
 test("empty output falls back with fee refund and no modifier", async () => {
-  const { fetchImpl } = mockMonid({ runData: { output: { coins: {} }, billing: { reportedCost: 300 } } });
+  const { fetchImpl } = mockMonid({ runData: { output: { coins: {} }, billing: { reportedCost: { currency: "USD", value: 300, unit: "MICRO_DOLLAR" } } } });
   const appraiser = createAppraiser({ apiKey: KEY, fetchImpl });
   const { settled } = await quoteAndSettle(appraiser);
   const r = settled.body.receipt;
@@ -185,7 +186,7 @@ test("async poll timeout falls back without claiming stop prevents billing", asy
 });
 
 test("quote is single-use and expires; replay/expired settle spends nothing", async () => {
-  const { calls, fetchImpl } = mockMonid({ runData: { output: ethOutput(3300), billing: { reportedCost: 300 } } });
+  const { calls, fetchImpl } = mockMonid({ runData: { output: ethOutput(3300), billing: { reportedCost: { currency: "USD", value: 300, unit: "MICRO_DOLLAR" } } } });
   let clock = 1_000_000;
   const appraiser = createAppraiser({ apiKey: KEY, fetchImpl, now: () => clock });
   const quoted = appraiser.quote({ category: "crypto", itemId: "sword", turnId: "t" });
@@ -247,9 +248,12 @@ test("search signal counts live results; fee mapping is deterministic", () => {
 });
 
 test("inspect/cost parsers handle spike shapes and refuse unknowns", () => {
+  assert.deepEqual(parseInspectedPrice({ price: { type: "PER_CALL", amount: { value: 0.0003, currency: "USD" } } }), { amountUsd: 0.0003, model: "PER_CALL" });
   assert.deepEqual(parseInspectedPrice({ price: { amount: 0.01, model: "PER_CALL" } }), { amountUsd: 0.01, model: "PER_CALL" });
+  assert.equal(parseInspectedPrice({ price: { type: "PER_CALL", amount: { value: 5, currency: "EUR" } } }), null);
   assert.deepEqual(parseInspectedPrice({ price: 0.004 }), { amountUsd: 0.004, model: null });
   assert.equal(parseInspectedPrice({ something: "else" }), null);
+  assert.equal(parseReportedCostUsd({ billing: { reportedCost: { currency: "USD", value: 4000, unit: "MICRO_DOLLAR" } } }), 0.004);
   assert.equal(parseReportedCostUsd({ billing: { reportedCost: 4000 } }), 0.004);
   assert.equal(parseReportedCostUsd({ billedUnits: 1 }), null);
 });

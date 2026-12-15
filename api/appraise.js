@@ -70,10 +70,26 @@ function verifyQuote(token, secret, now) {
   return { ok: true, payload };
 }
 
-// Tolerant price extraction from an inspect response. The spike confirmed
-// inspect returns price + pricing model, but the exact field nesting was not
-// recorded, so accept the plausible shapes and refuse to run (fallback, no
-// spend) when no price can be read. Never guess a price.
+// Price extraction from an inspect response. Live shape verified 2026-12-16:
+//   price: { type: "PER_CALL", amount: { value: 0.0003, currency: "USD" } }
+// Accept that plus the earlier flat variants, and refuse to run (fallback,
+// no spend) when no USD price can be read. Never guess a price.
+function numericAmount(value) {
+  if (value === null || value === undefined || value === "") return undefined;
+  if (typeof value === "number" || typeof value === "string") {
+    const n = Number(value);
+    return Number.isFinite(n) ? n : undefined;
+  }
+  if (typeof value === "object") {
+    if (value.currency && String(value.currency).toUpperCase() !== "USD") return undefined;
+    for (const key of ["value", "amount", "usd", "amountUsd", "perCall", "price"]) {
+      const n = numericAmount(value[key]);
+      if (n !== undefined) return n;
+    }
+  }
+  return undefined;
+}
+
 export function parseInspectedPrice(data) {
   const candidates = [
     data?.price, data?.pricing, data?.cost,
@@ -81,15 +97,11 @@ export function parseInspectedPrice(data) {
   ];
   for (const candidate of candidates) {
     if (candidate === null || candidate === undefined) continue;
-    if (typeof candidate === "number" && Number.isFinite(candidate)) {
-      return { amountUsd: candidate, model: findPricingModel(data) };
-    }
-    if (typeof candidate === "object") {
-      const amount = [candidate.amount, candidate.value, candidate.usd, candidate.perCall, candidate.price]
-        .map(Number).find((n) => Number.isFinite(n));
-      if (amount !== undefined) {
-        return { amountUsd: amount, model: findPricingModel(candidate) ?? findPricingModel(data) };
-      }
+    const amount = numericAmount(candidate);
+    if (amount !== undefined) {
+      const model = (typeof candidate === "object" ? findPricingModel(candidate) : null)
+        ?? findPricingModel(data);
+      return { amountUsd: amount, model };
     }
   }
   return null;
@@ -106,13 +118,22 @@ function findPricingModel(obj) {
   return null;
 }
 
-// Sync completions carried billing.reportedCost in micro-dollars in the
-// spike; async completions carried billedUnits with no billing object.
-// Return null (unknown) rather than claiming $0 when nothing is reported.
+// Sync completions carry billing.reportedCost; live shape verified
+// 2026-12-16 is { currency:"USD", value:300, unit:"MICRO_DOLLAR" }.
+// Async completions carried billedUnits with no billing object. Return
+// null (unknown) rather than claiming $0 when nothing is reported.
 export function parseReportedCostUsd(data) {
-  const micro = data?.billing?.reportedCost ?? data?.result?.billing?.reportedCost;
-  if (Number.isFinite(Number(micro)) && micro !== null && micro !== undefined && micro !== "") {
-    return Number(micro) / 1_000_000;
+  const reported = data?.billing?.reportedCost ?? data?.result?.billing?.reportedCost;
+  if (reported !== null && reported !== undefined && reported !== "") {
+    if (typeof reported === "object") {
+      if (reported.currency && String(reported.currency).toUpperCase() !== "USD") return null;
+      const value = Number(reported.value ?? reported.amount);
+      if (Number.isFinite(value)) {
+        return /micro/i.test(String(reported.unit ?? "")) ? value / 1_000_000 : value;
+      }
+    } else if (Number.isFinite(Number(reported))) {
+      return Number(reported) / 1_000_000;
+    }
   }
   const direct = data?.billing?.costUsd ?? data?.actualCostUsd;
   if (Number.isFinite(Number(direct)) && direct !== null && direct !== undefined && direct !== "") {
