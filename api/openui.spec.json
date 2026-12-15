@@ -1,0 +1,332 @@
+{
+  "root": "HagglePanel",
+  "components": {
+    "HagglePanel": {
+      "signature": "HagglePanel(title: string, mood?: \"welcoming\" | \"dry\" | \"pleased\" | \"insulted\" | \"firm\" | \"closed\", children: (KeeperLine | PriceBoard | LowballButton | FairOfferButton | NearAskButton | BuyButton)[])",
+      "description": "Root live haggle screen. Arrange one KeeperLine, one PriceBoard, the available offer buttons, and BuyButton when buying is available."
+    },
+    "KeeperLine": {
+      "signature": "KeeperLine(line: string, tone?: \"welcoming\" | \"dry\" | \"pleased\" | \"insulted\" | \"firm\" | \"closed\")",
+      "description": "The shopkeeper's spoken line for this haggle turn."
+    },
+    "PriceBoard": {
+      "signature": "PriceBoard(note?: string)",
+      "description": "Authoritative price, stock, patience and purse display. Numbers come from game state, never from model props."
+    },
+    "LowballButton": {
+      "signature": "LowballButton(label: string, action: ActionExpression)",
+      "description": "Risky lowball offer button. Must use @MakeOffer(0). Amount is authoritative game state."
+    },
+    "FairOfferButton": {
+      "signature": "FairOfferButton(label: string, action: ActionExpression)",
+      "description": "Fair offer button. Must use @MakeOffer(1). Amount is authoritative game state."
+    },
+    "NearAskButton": {
+      "signature": "NearAskButton(label: string, action: ActionExpression)",
+      "description": "Near-ask offer button. Must use @MakeOffer(2). Amount is authoritative game state."
+    },
+    "BuyButton": {
+      "signature": "BuyButton(label: string, action: ActionExpression)",
+      "description": "Buy at the authoritative current price. Must use @BuyItem()."
+    }
+  },
+  "actions": {
+    "MakeOffer": {
+      "signature": "MakeOffer(index: number)",
+      "description": "Make one of the three deterministic offers. Argument is the offer index: 0 Lowball, 1 Fair offer, 2 Near ask."
+    },
+    "BuyItem": {
+      "signature": "BuyItem()",
+      "description": "Buy the selected item at the authoritative current price."
+    }
+  },
+  "schema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+      "HagglePanel": {
+        "$ref": "#/$defs/HagglePanel"
+      },
+      "KeeperLine": {
+        "$ref": "#/$defs/KeeperLine"
+      },
+      "PriceBoard": {
+        "$ref": "#/$defs/PriceBoard"
+      },
+      "LowballButton": {
+        "$ref": "#/$defs/LowballButton"
+      },
+      "FairOfferButton": {
+        "$ref": "#/$defs/FairOfferButton"
+      },
+      "NearAskButton": {
+        "$ref": "#/$defs/NearAskButton"
+      },
+      "BuyButton": {
+        "$ref": "#/$defs/BuyButton"
+      }
+    },
+    "required": [
+      "HagglePanel",
+      "KeeperLine",
+      "PriceBoard",
+      "LowballButton",
+      "FairOfferButton",
+      "NearAskButton",
+      "BuyButton"
+    ],
+    "additionalProperties": false,
+    "$defs": {
+      "HagglePanel": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string",
+            "maxLength": 60
+          },
+          "mood": {
+            "default": "dry",
+            "type": "string",
+            "enum": [
+              "welcoming",
+              "dry",
+              "pleased",
+              "insulted",
+              "firm",
+              "closed"
+            ]
+          },
+          "children": {
+            "type": "array",
+            "items": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/KeeperLine"
+                },
+                {
+                  "$ref": "#/$defs/PriceBoard"
+                },
+                {
+                  "$ref": "#/$defs/LowballButton"
+                },
+                {
+                  "$ref": "#/$defs/FairOfferButton"
+                },
+                {
+                  "$ref": "#/$defs/NearAskButton"
+                },
+                {
+                  "$ref": "#/$defs/BuyButton"
+                }
+              ]
+            }
+          }
+        },
+        "required": [
+          "title",
+          "mood",
+          "children"
+        ],
+        "additionalProperties": false,
+        "description": "Root live haggle screen. Arrange one KeeperLine, one PriceBoard, the available offer buttons, and BuyButton when buying is available."
+      },
+      "KeeperLine": {
+        "type": "object",
+        "properties": {
+          "line": {
+            "type": "string",
+            "maxLength": 160
+          },
+          "tone": {
+            "default": "dry",
+            "type": "string",
+            "enum": [
+              "welcoming",
+              "dry",
+              "pleased",
+              "insulted",
+              "firm",
+              "closed"
+            ]
+          }
+        },
+        "required": [
+          "line",
+          "tone"
+        ],
+        "additionalProperties": false,
+        "description": "The shopkeeper's spoken line for this haggle turn."
+      },
+      "PriceBoard": {
+        "type": "object",
+        "properties": {
+          "note": {
+            "default": "",
+            "type": "string",
+            "maxLength": 90
+          }
+        },
+        "required": [
+          "note"
+        ],
+        "additionalProperties": false,
+        "description": "Authoritative price, stock, patience and purse display. Numbers come from game state, never from model props."
+      },
+      "LowballButton": {
+        "type": "object",
+        "properties": {
+          "label": {
+            "type": "string",
+            "maxLength": 42
+          },
+          "action": {
+            "$ref": "#/$defs/ActionExpression"
+          }
+        },
+        "required": [
+          "label",
+          "action"
+        ],
+        "additionalProperties": false,
+        "description": "Risky lowball offer button. Must use @MakeOffer(0). Amount is authoritative game state."
+      },
+      "ActionExpression": {
+        "anyOf": [
+          {
+            "type": "object",
+            "properties": {
+              "type": {
+                "type": "string",
+                "const": "open_url"
+              },
+              "url": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "type",
+              "url"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "type": {
+                "type": "string",
+                "const": "continue_conversation"
+              },
+              "context": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "type"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "type": {
+                "type": "string"
+              },
+              "params": {
+                "type": "object",
+                "propertyNames": {
+                  "type": "string"
+                },
+                "additionalProperties": {}
+              }
+            },
+            "required": [
+              "type"
+            ],
+            "additionalProperties": false
+          }
+        ]
+      },
+      "FairOfferButton": {
+        "type": "object",
+        "properties": {
+          "label": {
+            "type": "string",
+            "maxLength": 42
+          },
+          "action": {
+            "$ref": "#/$defs/ActionExpression"
+          }
+        },
+        "required": [
+          "label",
+          "action"
+        ],
+        "additionalProperties": false,
+        "description": "Fair offer button. Must use @MakeOffer(1). Amount is authoritative game state."
+      },
+      "NearAskButton": {
+        "type": "object",
+        "properties": {
+          "label": {
+            "type": "string",
+            "maxLength": 42
+          },
+          "action": {
+            "$ref": "#/$defs/ActionExpression"
+          }
+        },
+        "required": [
+          "label",
+          "action"
+        ],
+        "additionalProperties": false,
+        "description": "Near-ask offer button. Must use @MakeOffer(2). Amount is authoritative game state."
+      },
+      "BuyButton": {
+        "type": "object",
+        "properties": {
+          "label": {
+            "type": "string",
+            "maxLength": 42
+          },
+          "action": {
+            "$ref": "#/$defs/ActionExpression"
+          }
+        },
+        "required": [
+          "label",
+          "action"
+        ],
+        "additionalProperties": false,
+        "description": "Buy at the authoritative current price. Must use @BuyItem()."
+      }
+    },
+    "actions": {
+      "MakeOffer": {
+        "description": "Make one of the three deterministic offers. Argument is the offer index: 0 Lowball, 1 Fair offer, 2 Near ask.",
+        "params": {
+          "type": "object",
+          "properties": {
+            "index": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 2
+            }
+          },
+          "required": [
+            "index"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "BuyItem": {
+        "description": "Buy the selected item at the authoritative current price.",
+        "params": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        }
+      }
+    }
+  }
+}
