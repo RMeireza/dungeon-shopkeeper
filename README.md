@@ -77,7 +77,11 @@ serverless endpoint. Vercel is preconfigured in `vercel.json`:
 
 Do not put the key in browser code, a `VITE_` variable, GitHub, or chat.
 
-## Planar Appraiser — Best Use of Monid (built locally Dec 15 night)
+## Planar Appraiser — Best Use of Monid (live, verified Dec 16)
+
+Live at https://dungeon-shopkeeper.vercel.app. Production verification
+Dec 16: quote → settle on Reaper Sword returned VERIFIED via DefiLlama,
+actual cost $0.0003, price shift −12% applied, scrying fee not refunded.
 
 During haggling the player can appraise the selected relic before offering.
 Monid is load-bearing, not flavor: a verified external signal shifts the
@@ -173,10 +177,11 @@ version: open `index.html` in any browser (no build step). Tests: `npm test`
   (YOU WIN, score 224), `demo/screenshot-polished.png`, `demo/screenshot-greedy.png`,
   `demo/screenshot-counter.png` (headless Chromium, file://).
 
-## Status (updated Dec 15 hole-fill audit)
+## Status (updated Dec 16)
 Submitted Dec 14 (Application track, X post done, demo video uploaded);
 organizer-required live OpenUI Lang haggle fix saved Dec 15 and live at
-https://dungeon-shopkeeper.vercel.app. Entries close Dec 21 14:59 WIB
-(organizer fix deadline Dec 20). Remaining azeriem tap: update the
-burnthechat submission with the Vercel live URL (and confirm X verification
-badge + repo link github.com/RMeireza/dungeon-shopkeeper on the entry).
+https://dungeon-shopkeeper.vercel.app, with the Vercel live URL on the
+burnthechat entry. Planar Appraiser (Best Use of Monid) deployed and
+production-verified Dec 16 (VERIFIED, DefiLlama, $0.0003, −12% shift).
+Tests: 143 economy + 24 node checks pass. Entries close Dec 21 14:59 WIB
+(organizer fix deadline Dec 20).
