@@ -1,18 +1,67 @@
-# Dungeon Shopkeeper — OpenUI Buildathon (Application track)
+# Dungeon Shopkeeper — haggle with death, rendered live in OpenUI Lang
 
-Live: https://dungeon-shopkeeper.vercel.app (badge must read “Live OpenUI Lang”).
+**▶ Play it now: https://dungeon-shopkeeper.vercel.app** — no login, no
+install, phone-friendly. OpenUI Buildathon, Application track +
+Best Use of Monid.
 
-A tap-and-click haggling game with a defended economy: the reaper shopkeeper
-protects his margin, refuses greedy offers, sells out, and your 120-coin purse
-is a hard budget. Negotiation, not dungeons, is the pitch.
+The dungeon opens in 3 days. Your survival kit (Reaper Sword + Healing
+Potion + Slime Buddy) lists at **147 coins. Your purse holds 120.** The
+reaper shopkeeper defends his margin floor, insults snap prices FIRM,
+stock sells out, and the purse is a hard budget — so the only way in is
+to haggle well. Every haggle screen is **streamed live as OpenUI Lang**
+from the model and rendered by registered components, while
+deterministic game code owns every price, coin, and verdict: the model
+can dress the counter, it cannot move a number. Before you offer, the
+**Planar Appraiser** can verify a live external signal through **Monid**
+(quote free, settle capped at $0.01) and shift the price by a
+hard-clamped ±15% — appraising changes the optimal offer, so it is a
+real decision, not flavor.
 
-**How to win:** collect the survival kit (Reaper Sword + Healing Potion +
-Slime Buddy) before the dungeon opens after Day 3. List prices total 147, so
-the kit only fits the 120-coin purse with real haggling (rebalanced Dec 14
-after phone playtest: 100 was too tight; 150 was rejected because the kit
-would fit at list prices with no haggling). Fair offers x3 per item buy at
-62 + 18 + 13 = 93, leaving 27 coins, score 224; even cautious Near-ask
-haggling totals 119 and wins with 1 coin left.
+## Judge golden path (~90 seconds, exact taps)
+
+1. **(0:00) Open the live link.** Tap **New game** (bottom) for a clean
+   run: Day 1/3, 120 coins, patience ♥♥♥. Wait for the haggle badge to
+   read **“Live OpenUI Lang”** (it streams first). That badge is the
+   proof this screen was just generated, not pre-baked.
+2. **(0:10) Reaper Sword (95) is selected. Appraise it.** In the Planar
+   Appraiser card tap **“Appraise Reaper Sword — get scrying quote
+   (free)”**. The quote card shows provider/endpoint, estimated USD
+   cost, the $0.01 hard cap, and the 1-coin scrying fee. Tap
+   **“Confirm — pay 1 coins & scry”** (declining is free). A few
+   seconds later the receipt lands: **VERIFIED** with the signal,
+   actual cost, and the bounded price shift — or an honestly labeled
+   **FALLBACK** with the fee refunded and the price unchanged. Either
+   outcome is the design working; only VERIFIED moves the price.
+3. **(0:35) Haggle the sword down: Fair offer → Fair offer → Near ask →
+   Buy.** This sequence wins at *any* appraisal outcome (verified by
+   simulation over every shifted sword price, 81–110, plus the
+   no-shift fallback): total spend including the scrying fee stays
+   ≤ 100 coins. Watch the keeper counter each time and never cross his
+   margin floor. Do **not** tap Lowball on this run — an insult snaps
+   the price back to list, FIRM, and costs patience (try it after
+   winning, on a fresh game).
+4. **(0:55) Healing Potion: Fair offer ×3 → Buy (18). Slime Buddy:
+   Fair offer ×3 → Buy (13).** The kit checklist ticks complete and
+   the **“Ready for the dungeon”** panel shows the score breakdown
+   (coins left + stash value + 50 win bonus).
+5. **(1:20) Expand “OpenUI Lang received for this turn”** under the
+   haggle panel to inspect the raw Lang the model streamed for the
+   current screen — components, actions, and no model-owned numbers.
+
+If the badge ever reads **“Deterministic fallback”**, the model or
+network failed and the game switched to clearly labeled local controls
+— the same taps still work and fallback is never dressed up as live.
+Tap **New game** to retry the live stream. Timing note: each haggle
+turn streams from the free Gateway model, so a slow turn stretches the
+90 seconds; the tap sequence itself is fixed.
+
+**How to win (the math):** collect the kit before the dungeon opens
+after Day 3. List 147 > purse 120, so haggling is mandatory
+(rebalanced Dec 14 after phone playtest: 100 was too tight; 150 was
+rejected because the kit would fit at list prices with no haggling).
+Skipping appraisal, Fair offers ×3 per item buy at 62 + 18 + 13 = 93,
+leaving 27 coins, score 224; even cautious Near-ask ×3 haggling totals
+119 and wins with 1 coin left.
 ROUTE BALANCE (Dec 14, enumerated in test.js over every offer-chip
 purchase plan): exactly three viable win-route families fit 120 coins.
 1) Honest haggling (no chest, no lowball), min 93, best score 224.
@@ -59,8 +108,9 @@ turn. This is not pre-generated dialogue:
   and all required components across open, counter, greedy/FIRM, sold-out,
   closed, over-budget, and won states. Browser click-through verified
   Reaper Sword 95 → Fair offer counter 76 → buy, purse 120 → 44, stock 2 → 1.
-  Proof screenshots: `proof-live-haggle.png`, `proof-live-counter.png`,
-  `proof-live-bought.png`.
+  Proof screenshots were captured locally (`proof-live-*.png`,
+  `proof-appraisal-*.png`); they are not committed to this repository,
+  so judge the live site and the in-page Lang inspector instead.
 
 ### Deploy the live version
 
@@ -138,12 +188,20 @@ routing, ±15% clamp, fallback refund, empty/error output, async polling,
 single-use/expiry, key never in responses).
 
 ## Run
-Live version: `npm install`, set `THESYS_API_KEY` in the server environment,
-then deploy or run behind a server that provides `/api/haggle`. Static legacy
+Live version: `npm install`, set `THESYS_API_KEY` (and `MONID_API_KEY`
+for live appraisal; without it appraisal settles as honest FALLBACK)
+in the server environment, then deploy or run behind a server that
+provides `/api/haggle` and `/api/appraise`. Static legacy
 version: open `index.html` in any browser (no build step). Tests: `npm test`
 (143 deterministic economy checks plus live-haggle state/action/stream tests).
 
-## What runs now (polished Dec 13)
+## Legacy static version (`index.html`, polished Dec 13)
+
+The list below describes the offline static build only. The live React
+app above shares the same deterministic `game.js` economy and offer
+chips, but does not carry the static build's sound, localStorage
+persistence, SAVE badges, or double-tap reset — its controls are
+**End day** and **New game**, and a reload starts a fresh run.
 - Shop screen with Dec 12 sprites (Gemini-generated sheet, cut by Atlas; not
   azeriem's drawing), how-to strip, keyboard-accessible item cards
 - Haggle flow: offer chips Lowball 25% (risky) / Fair 60% / Near ask 85%;
@@ -172,16 +230,19 @@ version: open `index.html` in any browser (no build step). Tests: `npm test`
   `index.html` loads the generated spec (greeting/banner/pitch/greedy/
   counter/accept/sold-out lines), else static fallback; works offline/
   file://. Footer badge names the live source and model.
-- Screenshots: `demo/screenshot-sound.png` (Sound on toggle),
-  `demo/screenshot-goal.png` (goal card), `demo/screenshot-win.png`
-  (YOU WIN, score 224), `demo/screenshot-polished.png`, `demo/screenshot-greedy.png`,
-  `demo/screenshot-counter.png` (headless Chromium, file://).
+- Static-build screenshots were captured locally under `demo/`
+  (headless Chromium, file://) and are not committed to this repository.
 
-## Status (updated Dec 16)
+## Status (updated Dec 17)
 Submitted Dec 14 (Application track, X post done, demo video uploaded);
 organizer-required live OpenUI Lang haggle fix saved Dec 15 and live at
 https://dungeon-shopkeeper.vercel.app, with the Vercel live URL on the
 burnthechat entry. Planar Appraiser (Best Use of Monid) deployed and
-production-verified Dec 16 (VERIFIED, DefiLlama, $0.0003, −12% shift).
-Tests: 143 economy + 24 node checks pass. Entries close Dec 21 14:59 WIB
-(organizer fix deadline Dec 20).
+production-verified Dec 16 (VERIFIED, DefiLlama, $0.0003, −12% shift);
+Best Use of Monid selected and saved on the entry Dec 16, one-line field
+with live URL saved.
+Re-verified Dec 17: `npm test` passes (143 economy checks + 24 node
+tests), `npm run build` succeeds, and the production URL serves the
+live app (Day 1/3, 120 coins, Planar Appraiser card, Lang inspector).
+Entries close Dec 21 14:59 WIB (organizer fix deadline Dec 20).
+License: MIT (see `LICENSE`).
